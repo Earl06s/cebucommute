@@ -3,1304 +3,986 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CebuCommute — Cebu City Transit & Route Finder</title>
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- Leaflet.js CSS & JS (OpenStreetMap) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-
-  <!-- Font Awesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'sans-serif'] },
-          colors: {
-            brand: {
-              50: '#ecfdf5',
-              100: '#d1fae5',
-              500: '#10b981',
-              600: '#059669',
-              700: '#047857',
-            },
-            navy: {
-              800: '#1e293b',
-              900: '#0f172a',
-              950: '#020617',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
+  <title>CebuCommute — Cebu Jeepney &amp; Modern Jeepney Route Finder</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    html, body {
-      font-family: 'Inter', sans-serif;
-      background-color: #f1f5f9;
-      color: #0f172a;
-      margin: 0;
-      padding: 0;
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --primary: #0f766e;
+      --primary-dark: #0d5c56;
+      --accent: #f59e0b;
+      --danger: #dc2626;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 12px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
     }
-    #map {
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: linear-gradient(135deg, #0f766e, #115e59);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow);
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; letter-spacing: -0.02em; }
+    .brand span.badge {
+      background: rgba(255,255,255,0.2);
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 99px;
+      font-weight: 600;
+    }
+    nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    nav button {
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: 0.15s;
+    }
+    nav button:hover, nav button.active { background: #fff; color: var(--primary-dark); }
+    .user-pill {
+      background: rgba(0,0,0,0.22);
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .user-pill button {
+      background: #ef4444;
+      border: none;
+      color: #fff;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    main {
+      flex: 1;
+      max-width: 1280px;
       width: 100%;
-      height: 100%;
-      min-height: 440px;
-      z-index: 1;
+      margin: 20px auto;
+      padding: 0 16px;
     }
-    .leaflet-popup-content-wrapper {
-      border-radius: 12px;
-      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15);
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+      align-items: start;
     }
-    .custom-scrollbar::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+    @media (max-width: 900px) {
+      .grid-2 { grid-template-columns: 1fr; }
     }
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
     }
-    .custom-scrollbar::-webkit-scrollbar-track {
-      background: transparent;
+    .card h2 { font-size: 1.12rem; margin-bottom: 12px; color: var(--primary-dark); display: flex; align-items: center; gap: 8px; }
+    .card h3 { font-size: 0.96rem; margin-bottom: 8px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; margin-top: 10px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      outline: none;
+      background: #fff;
     }
-    @keyframes slideIn {
-      from { transform: translateY(16px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,118,110,0.12); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: 0.15s;
+      margin-top: 12px;
     }
-    .toast-enter {
-      animation: slideIn 0.25s ease-out forwards;
+    .btn:hover { background: var(--primary-dark); }
+    .btn-block { width: 100%; }
+    .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+    .btn-outline:hover { background: #f0fdfa; }
+    .btn-danger { background: var(--danger); }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; margin-top: 0; }
+    #map { height: 560px; width: 100%; border-radius: var(--radius); border: 1px solid var(--border); z-index: 1; }
+    .route-card {
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--primary);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+      background: #fafcfc;
+      cursor: pointer;
+      transition: 0.15s;
     }
+    .route-card:hover { border-color: var(--primary); background: #f0fdfa; }
+    .route-card.transfer { border-left-color: var(--accent); background: #fffbeb; }
+    .route-code {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.78rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-right: 6px;
+    }
+    .route-code.modern { background: #2563eb; }
+    .route-code.transfer-tag { background: #d97706; }
+    .route-meta { font-size: 0.82rem; color: var(--muted); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .route-actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; box-shadow: var(--shadow); }
+    .stat-box .num { font-size: 1.7rem; font-weight: 800; color: var(--primary); }
+    .stat-box .lbl { font-size: 0.82rem; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; font-weight: 700; color: var(--muted); }
+    .alert { padding: 10px 12px; border-radius: 8px; font-size: 0.86rem; margin-top: 10px; }
+    .alert-info { background: #e0f2fe; color: #075985; }
+    .alert-ok { background: #dcfce7; color: #166534; }
+    .alert-err { background: #fee2e2; color: #991b1b; }
+    .empty { color: var(--muted); font-size: 0.9rem; font-style: italic; padding: 12px 0; }
+    footer { text-align: center; padding: 16px; color: var(--muted); font-size: 0.82rem; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 
-  <!-- TOP NAVIGATION BAR -->
-  <header class="bg-navy-900 text-white shadow-lg sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-16">
-        <!-- Brand -->
-        <button onclick="switchView('plan')" class="flex items-center gap-3 focus:outline-none">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-md">
-            <i class="fa-solid fa-bus-simple text-white text-lg"></i>
+<header>
+  <div class="brand">
+    🚌 CebuCommute <span class="badge">GitHub Pages Edition</span>
+  </div>
+  <nav id="mainNav">
+    <button data-tab="planner" class="active">🗺️ Find Route</button>
+    <button data-tab="saved">⭐ Saved</button>
+    <button data-tab="report">⚠️ Report</button>
+    <button data-tab="auth" id="navAuthBtn">👤 Account</button>
+    <button data-tab="admin" id="navAdminBtn">🔑 Admin</button>
+  </nav>
+  <div id="userStatus" class="user-pill" style="display:none;"></div>
+</header>
+
+<main>
+  <!-- ROUTE PLANNER TAB -->
+  <section id="tab-planner" class="tab active">
+    <div class="grid-2">
+      <div>
+        <div class="card">
+          <h2>🧭 Find Jeepney / Modern Jeep</h2>
+          <label for="originInput">Starting Point</label>
+          <input id="originInput" list="landmarksList" placeholder="e.g., IT Park, Colon, UC Main..." />
+          <label for="destInput">Destination</label>
+          <input id="destInput" list="landmarksList" placeholder="e.g., Ayala Center, SM Seaside, Talamban..." />
+          <datalist id="landmarksList"></datalist>
+
+          <label for="typeFilter">Vehicle Type</label>
+          <select id="typeFilter">
+            <option value="all">All (Traditional + Modern Jeepney)</option>
+            <option value="Traditional">Traditional Jeepney only</option>
+            <option value="Modern">Modern Jeepney / Beep only</option>
+          </select>
+
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-block" id="btnFindRoute">Find Routes</button>
+            <button class="btn btn-outline" id="btnSwap" title="Swap" style="width:auto; padding:10px 14px;">⇄</button>
           </div>
-          <div class="text-left leading-tight">
-            <span class="font-extrabold text-lg tracking-tight block">Cebu<span class="text-emerald-400">Commute</span></span>
-            <span class="text-[11px] text-slate-400 font-medium hidden sm:block">Cebu City Jeepney & Route Finder</span>
+          <div id="routeResults"></div>
+        </div>
+        <div class="card">
+          <h3>Quick Legend</h3>
+          <div style="font-size:0.83rem; color:var(--muted); display:flex; flex-direction:column; gap:6px;">
+            <div><span class="route-code">04L</span> Traditional Jeepney</div>
+            <div><span class="route-code modern">42E</span> Modern Jeepney / Beep / Mango Jeep</div>
+            <div><span class="route-code transfer-tag">2 RIDES</span> Automatic 1-Transfer Route</div>
           </div>
-        </button>
-
-        <!-- Desktop Navigation Links -->
-        <nav class="hidden md:flex items-center gap-1" id="desktopNav">
-          <button data-nav="plan" onclick="switchView('plan')" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-medium transition-colors hover:bg-slate-800">
-            <i class="fa-solid fa-map-location-dot mr-1.5 text-emerald-400"></i>Find Routes
-          </button>
-          <button data-nav="saved" onclick="switchView('saved')" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-medium transition-colors hover:bg-slate-800">
-            <i class="fa-solid fa-bookmark mr-1.5 text-amber-400"></i>Saved
-          </button>
-          <button data-nav="report" onclick="switchView('report')" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-medium transition-colors hover:bg-slate-800">
-            <i class="fa-solid fa-triangle-exclamation mr-1.5 text-rose-400"></i>Report Issue
-          </button>
-          <button data-nav="admin" onclick="switchView('admin')" id="navAdminBtn" class="nav-btn hidden px-3.5 py-2 rounded-lg text-sm font-medium transition-colors bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-600/40">
-            <i class="fa-solid fa-shield-halved mr-1.5"></i>Admin
-          </button>
-        </nav>
-
-        <!-- Auth Controls -->
-        <div class="flex items-center gap-2" id="authHeaderArea">
-          <!-- Dynamically populated by JS -->
         </div>
       </div>
 
-      <!-- Mobile Navigation Row -->
-      <div class="flex md:hidden items-center gap-1 pb-2.5 overflow-x-auto custom-scrollbar">
-        <button data-nav="plan" onclick="switchView('plan')" class="nav-btn whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/70">
-          <i class="fa-solid fa-map-location-dot mr-1 text-emerald-400"></i>Routes
-        </button>
-        <button data-nav="saved" onclick="switchView('saved')" class="nav-btn whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/70">
-          <i class="fa-solid fa-bookmark mr-1 text-amber-400"></i>Saved
-        </button>
-        <button data-nav="report" onclick="switchView('report')" class="nav-btn whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/70">
-          <i class="fa-solid fa-triangle-exclamation mr-1 text-rose-400"></i>Report
-        </button>
-        <button data-nav="admin" onclick="switchView('admin')" id="mobileNavAdminBtn" class="nav-btn hidden whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600/40 text-indigo-200">
-          <i class="fa-solid fa-shield-halved mr-1"></i>Admin
-        </button>
+      <div class="card" style="padding:10px;">
+        <div id="map"></div>
       </div>
     </div>
-  </header>
+  </section>
 
-  <!-- MAIN CONTENT AREA -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
+  <!-- SAVED ROUTES TAB -->
+  <section id="tab-saved" class="tab">
+    <div class="card">
+      <h2>⭐ My Saved Routes</h2>
+      <div id="savedList"></div>
+    </div>
+  </section>
 
-    <!-- ============================================================ -->
-    <!-- VIEW 1: ROUTE PLANNER & INTERACTIVE CEBU MAP                 -->
-    <!-- ============================================================ -->
-    <section id="view-plan" class="view-section">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+  <!-- REPORT TAB -->
+  <section id="tab-report" class="tab">
+    <div class="card" style="max-width:600px; margin:0 auto;">
+      <h2>⚠️ Submit a Commute Report</h2>
+      <p style="font-size:0.86rem; color:var(--muted);">Report traffic, rerouting, overcharging, or jeepney delays. Admins can review and resolve these reports.</p>
+      <label for="reportRoute">Route Code / Area</label>
+      <input id="reportRoute" placeholder="e.g., 04L, IT Park to Colon, Talamban" />
+      <label for="reportType">Issue Type</label>
+      <select id="reportType">
+        <option>Heavy Traffic</option>
+        <option>Rerouting / Road Closure</option>
+        <option>Long Waiting Time</option>
+        <option>Overcharging / Fare Issue</option>
+        <option>New Route Suggestion</option>
+        <option>Other</option>
+      </select>
+      <label for="reportMsg">Details</label>
+      <textarea id="reportMsg" rows="4" placeholder="Describe what happened..."></textarea>
+      <button class="btn btn-block" id="btnSubmitReport">Submit Report</button>
+      <div id="reportFeedback"></div>
+    </div>
+  </section>
 
-        <!-- Left Sidebar: Search Form & Results -->
-        <div class="lg:col-span-5 flex flex-col gap-4">
-          <!-- Search Card -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-            <div class="flex items-center justify-between mb-4">
-              <div>
-                <h1 class="text-lg font-bold text-slate-900">Plan Your Cebu Commute</h1>
-                <p class="text-xs text-slate-500">Select landmarks below or click pins directly on the map.</p>
-              </div>
-              <span id="clickModeBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Click Map: Origin
-              </span>
-            </div>
-
-            <div class="space-y-3">
-              <!-- Origin -->
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">
-                  <i class="fa-solid fa-circle-dot text-emerald-500 mr-1"></i>Origin (Starting Point)
-                </label>
-                <div class="flex gap-2">
-                  <select id="originSelect" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"></select>
-                  <button onclick="setMapClickMode('origin')" title="Pick on map" class="px-3 rounded-xl border border-slate-300 hover:bg-emerald-50 hover:border-emerald-400 text-slate-600 transition">
-                    <i class="fa-solid fa-crosshairs"></i>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Swap Button -->
-              <div class="flex justify-center -my-1">
-                <button onclick="swapLocations()" class="text-xs font-medium text-slate-500 hover:text-emerald-600 bg-slate-100 hover:bg-emerald-50 px-3 py-1 rounded-full border border-slate-200 transition">
-                  <i class="fa-solid fa-right-left fa-rotate-90 mr-1"></i>Swap
-                </button>
-              </div>
-
-              <!-- Destination -->
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">
-                  <i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>Destination
-                </label>
-                <div class="flex gap-2">
-                  <select id="destSelect" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"></select>
-                  <button onclick="setMapClickMode('dest')" title="Pick on map" class="px-3 rounded-xl border border-slate-300 hover:bg-rose-50 hover:border-rose-400 text-slate-600 transition">
-                    <i class="fa-solid fa-crosshairs"></i>
-                  </button>
-                </div>
-              </div>
-
-              <div class="flex gap-2 pt-2">
-                <button onclick="findRoutes()" class="flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition active:scale-[0.99]">
-                  <i class="fa-solid fa-magnifying-glass mr-1.5"></i>Find Best Routes
-                </button>
-                <button onclick="clearRouteSearch()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-medium transition">
-                  Clear
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Results List -->
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex-1 flex flex-col">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-sm font-bold text-slate-800">Available Routes</h2>
-              <span id="resultsCount" class="text-xs text-slate-500">Showing all popular routes</span>
-            </div>
-            <div id="routesList" class="space-y-3 overflow-y-auto custom-scrollbar max-h-[420px] pr-1">
-              <!-- Route cards rendered dynamically -->
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Panel: Real Leaflet Cebu City Map -->
-        <div class="lg:col-span-7 flex flex-col">
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col flex-1 min-h-[480px] lg:min-h-[680px]">
-            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2 text-xs font-medium text-slate-600">
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Origin</span>
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Destination</span>
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-700"></span>Landmark Hub</span>
-              </div>
-              <button onclick="resetMapView()" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition">
-                <i class="fa-solid fa-compress mr-1"></i>Center on Cebu City
-              </button>
-            </div>
-            <div class="relative flex-1">
-              <div id="map"></div>
-              <!-- Floating Selected Route Summary Overlay -->
-              <div id="mapRouteOverlay" class="hidden absolute bottom-4 left-4 right-4 sm:right-auto sm:w-80 bg-white/95 backdrop-blur rounded-xl shadow-lg border border-slate-200 p-3.5 z-[400]">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div id="overlayCodes" class="flex flex-wrap gap-1 mb-1"></div>
-                    <p id="overlayTitle" class="text-sm font-bold text-slate-900"></p>
-                  </div>
-                  <button onclick="hideMapOverlay()" class="text-slate-400 hover:text-slate-600">
-                    <i class="fa-solid fa-xmark"></i>
-                  </button>
-                </div>
-                <div class="flex items-center gap-3 mt-2 text-xs text-slate-600 font-medium">
-                  <span id="overlayFare" class="text-emerald-700 font-bold"></span>
-                  <span id="overlayTime"></span>
-                  <span id="overlayDist"></span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
+  <!-- USER ACCOUNT TAB (USERNAME ONLY - NO GMAIL) -->
+  <section id="tab-auth" class="tab">
+    <div class="grid-2" style="max-width:820px; margin:0 auto; grid-template-columns:1fr 1fr;">
+      <div class="card">
+        <h2>🔑 User Log In</h2>
+        <p style="font-size:0.82rem; color:var(--muted);">No Gmail needed — just your username.</p>
+        <label for="loginUser">Username</label>
+        <input id="loginUser" placeholder="Enter username" />
+        <label for="loginPass">Password</label>
+        <input id="loginPass" type="password" placeholder="Enter password" />
+        <button class="btn btn-block" id="btnLogin">Log In</button>
+        <div id="loginMsg"></div>
       </div>
-    </section>
-
-    <!-- ============================================================ -->
-    <!-- VIEW 2: SAVED ROUTES                                         -->
-    <!-- ============================================================ -->
-    <section id="view-saved" class="view-section hidden">
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <div>
-            <h1 class="text-xl font-bold text-slate-900"><i class="fa-solid fa-bookmark text-amber-500 mr-2"></i>Saved Routes</h1>
-            <p class="text-sm text-slate-500">Quick access to your bookmarked Cebu City jeepney routes.</p>
-          </div>
-          <button onclick="switchView('plan')" class="text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-4 py-2 rounded-xl transition">
-            <i class="fa-solid fa-plus mr-1"></i>Browse More Routes
-          </button>
-        </div>
-        <div id="savedRoutesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <!-- Dynamically populated -->
-        </div>
+      <div class="card">
+        <h2>📝 Create Account</h2>
+        <p style="font-size:0.82rem; color:var(--muted);">Pick any username &amp; password (saved locally in your browser).</p>
+        <label for="regUser">Choose Username</label>
+        <input id="regUser" placeholder="e.g., juan_cebu" />
+        <label for="regPass">Choose Password</label>
+        <input id="regPass" type="password" placeholder="At least 4 characters" />
+        <button class="btn btn-block btn-outline" id="btnRegister">Create Account</button>
+        <div id="regMsg"></div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- ============================================================ -->
-    <!-- VIEW 3: REPORT AN ISSUE                                      -->
-    <!-- ============================================================ -->
-    <section id="view-report" class="view-section hidden">
-      <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-        <div class="mb-6">
-          <h1 class="text-xl font-bold text-slate-900"><i class="fa-solid fa-triangle-exclamation text-rose-500 mr-2"></i>Report a Commute Issue</h1>
-          <p class="text-sm text-slate-500 mt-1">Help fellow Cebuanos by reporting traffic, route diversions, overcharging, or long jeepney delays. Admins will review your report.</p>
-        </div>
+  <!-- ADMIN TAB (GITHUB KEY / PAT LOGIN) -->
+  <section id="tab-admin" class="tab">
+    <!-- Admin Login Gate -->
+    <div id="adminGate" class="card" style="max-width:560px; margin:0 auto;">
+      <h2>🔑 Admin Login (GitHub Key)</h2>
+      <div class="alert alert-info">
+        Admin access is protected by a <strong>GitHub Personal Access Token (PAT)</strong> verified directly against GitHub's API. Never hardcode your token into <code>index.html</code> — paste it only here when signing in.
+      </div>
+      <label for="adminGhUser">Expected Admin GitHub Username (optional on first login)</label>
+      <input id="adminGhUser" placeholder="e.g., your-github-username" />
+      <label for="adminPat">GitHub Personal Access Token (ghp_... / github_pat_...)</label>
+      <input id="adminPat" type="password" placeholder="Paste your GitHub key here" />
+      <button class="btn btn-block" id="btnAdminLogin">Verify GitHub Key &amp; Sign In</button>
+      <div id="adminAuthMsg"></div>
+    </div>
 
-        <div id="reportLoginNotice" class="hidden bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 mb-5 text-sm">
-          Please <button onclick="switchView('login')" class="font-bold underline">log in</button> or <button onclick="switchView('register')" class="font-bold underline">create an account</button> to submit a report.
-        </div>
+    <!-- Admin Dashboard -->
+    <div id="adminDashboard" style="display:none;">
+      <div class="stats-grid">
+        <div class="stat-box"><div class="num" id="statRoutes">0</div><div class="lbl">Active Routes</div></div>
+        <div class="stat-box"><div class="num" id="statReports">0</div><div class="lbl">User Reports</div></div>
+        <div class="stat-box"><div class="num" id="statUsers">0</div><div class="lbl">Registered Users</div></div>
+      </div>
 
-        <form id="reportForm" onsubmit="submitReport(event)" class="space-y-4">
+      <div class="card">
+        <h2>➕ Add New Jeepney / Modern Jeepney Route</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:10px;">
           <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Route / Jeepney Code</label>
-            <input type="text" id="reportRoute" required placeholder="e.g., 17B Colon to IT Park, or 04L" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+            <label for="newCode">Route Code</label>
+            <input id="newCode" placeholder="e.g., 04L or 42E" />
           </div>
           <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Issue Type</label>
-            <select id="reportType" required class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
-              <option value="Heavy Traffic">Heavy Traffic / Congestion</option>
-              <option value="Route Change">Route Diversion / Change</option>
-              <option value="Overcharging">Fare Overcharging</option>
-              <option value="Long Delay">Long Jeepney Delay / No Units</option>
-              <option value="Safety Concern">Safety Concern</option>
+            <label for="newType">Type</label>
+            <select id="newType">
+              <option value="Traditional">Traditional</option>
+              <option value="Modern">Modern</option>
             </select>
           </div>
           <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Description</label>
-            <textarea id="reportMessage" rows="4" required placeholder="Provide details like exact street, time observed, or what happened..." class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
-          </div>
-          <button type="submit" id="reportSubmitBtn" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-semibold py-3 rounded-xl shadow-sm transition">
-            <i class="fa-solid fa-paper-plane mr-2"></i>Submit Report
-          </button>
-        </form>
-      </div>
-    </section>
-
-    <!-- ============================================================ -->
-    <!-- VIEW 4: ADMIN DASHBOARD                                      -->
-    <!-- ============================================================ -->
-    <section id="view-admin" class="view-section hidden space-y-6">
-      <!-- Top Stats -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl">
-            <i class="fa-solid fa-route"></i>
+            <label for="newFare">Base Fare (₱)</label>
+            <input id="newFare" type="number" value="13" min="1" />
           </div>
           <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Routes</p>
-            <p id="statTotalRoutes" class="text-2xl font-extrabold text-slate-900">0</p>
+            <label for="newTime">Est. Minutes</label>
+            <input id="newTime" type="number" value="25" min="1" />
           </div>
         </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl">
-            <i class="fa-solid fa-users"></i>
-          </div>
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Registered Users</p>
-            <p id="statTotalUsers" class="text-2xl font-extrabold text-slate-900">0</p>
-          </div>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex items-center gap-4">
-          <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
-            <i class="fa-solid fa-flag"></i>
-          </div>
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Open Reports</p>
-            <p id="statTotalReports" class="text-2xl font-extrabold text-slate-900">0</p>
-          </div>
-        </div>
+        <label for="newStops">Stops (comma-separated, using Cebu landmark names)</label>
+        <input id="newStops" placeholder="e.g., IT Park, Ayala Center Cebu, Fuente Osmena, Colon" />
+        <button class="btn" id="btnAddRoute">Save Route</button>
+        <div id="adminRouteMsg"></div>
       </div>
 
-      <!-- Manage Routes -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h2 class="text-lg font-bold text-slate-900 mb-4"><i class="fa-solid fa-plus-circle text-emerald-600 mr-2"></i>Add New Commute Route</h2>
-        <form id="adminAddRouteForm" onsubmit="adminAddRoute(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Origin Hub</label>
-            <select id="adminOrigin" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"></select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Destination Hub</label>
-            <select id="adminDest" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"></select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Jeepney / Bus Code(s)</label>
-            <input type="text" id="adminCodes" required placeholder="e.g. 04L, 17B" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Estimated Fare (₱ PHP)</label>
-            <input type="number" id="adminFare" required min="10" max="200" step="1" value="15" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Est. Travel Time (mins)</label>
-            <input type="number" id="adminTime" required min="5" max="180" value="25" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Optional Note / Street</label>
-            <input type="text" id="adminNote" placeholder="e.g. Via Escario St" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div class="md:col-span-3 flex justify-end">
-            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2 rounded-xl text-sm shadow-sm transition">
-              <i class="fa-solid fa-floppy-disk mr-1.5"></i>Save Route to Database
-            </button>
-          </div>
-        </form>
-
-        <h3 class="text-sm font-bold text-slate-700 mb-3">All Active Routes</h3>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
-              <tr>
-                <th class="px-4 py-3 rounded-l-lg">Origin → Destination</th>
-                <th class="px-4 py-3">Codes</th>
-                <th class="px-4 py-3">Fare</th>
-                <th class="px-4 py-3">Time</th>
-                <th class="px-4 py-3 rounded-r-lg text-right">Action</th>
-              </tr>
+      <div class="card">
+        <h2>📋 Manage Routes</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Code</th><th>Type</th><th>Stops</th><th>Fare</th><th>Time</th><th>Action</th></tr>
             </thead>
-            <tbody id="adminRoutesTable" class="divide-y divide-slate-100"></tbody>
+            <tbody id="adminRoutesTable"></tbody>
           </table>
         </div>
       </div>
 
-      <!-- View User Reports -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <h2 class="text-lg font-bold text-slate-900 mb-4"><i class="fa-solid fa-inbox text-rose-500 mr-2"></i>User Submitted Reports</h2>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
-              <tr>
-                <th class="px-4 py-3 rounded-l-lg">Reporter</th>
-                <th class="px-4 py-3">Route</th>
-                <th class="px-4 py-3">Issue</th>
-                <th class="px-4 py-3">Message</th>
-                <th class="px-4 py-3">Date</th>
-                <th class="px-4 py-3 rounded-r-lg text-right">Action</th>
-              </tr>
+      <div class="card">
+        <h2>🚨 User Commute Reports</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>User</th><th>Route</th><th>Type</th><th>Details</th><th>Action</th></tr>
             </thead>
-            <tbody id="adminReportsTable" class="divide-y divide-slate-100"></tbody>
+            <tbody id="adminReportsTable"></tbody>
           </table>
         </div>
       </div>
-    </section>
-
-    <!-- ============================================================ -->
-    <!-- VIEW 5: LOGIN                                                -->
-    <!-- ============================================================ -->
-    <section id="view-login" class="view-section hidden">
-      <div class="max-w-md mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-8 mt-6">
-        <div class="text-center mb-6">
-          <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3 text-xl">
-            <i class="fa-solid fa-right-to-bracket"></i>
-          </div>
-          <h1 class="text-2xl font-bold text-slate-900">Welcome Back</h1>
-          <p class="text-sm text-slate-500 mt-1">Sign in to save routes and submit reports.</p>
-        </div>
-
-        <form onsubmit="handleLogin(event)" class="space-y-4">
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Email</label>
-            <input type="email" id="loginEmail" required placeholder="you@example.com" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
-          </div>
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Password</label>
-            <input type="password" id="loginPassword" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
-          </div>
-          <button type="submit" class="w-full bg-navy-900 hover:bg-slate-800 text-white font-semibold py-3 rounded-xl transition">
-            Log In
-          </button>
-        </form>
-
-        <div class="mt-5 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-          <p class="font-bold text-slate-700 mb-1"><i class="fa-solid fa-shield-halved text-indigo-600 mr-1"></i>Demo Admin Account:</p>
-          <p>Email: <code class="font-mono bg-white px-1.5 py-0.5 rounded border">admin@cebucommute.ph</code></p>
-          <p class="mt-0.5">Password: <code class="font-mono bg-white px-1.5 py-0.5 rounded border">admin123</code></p>
-        </div>
-
-        <p class="text-center text-sm text-slate-500 mt-5">
-          Don't have an account? <button onclick="switchView('register')" class="text-emerald-600 font-semibold hover:underline">Create one</button>
-        </p>
-      </div>
-    </section>
-
-    <!-- ============================================================ -->
-    <!-- VIEW 6: REGISTER                                             -->
-    <!-- ============================================================ -->
-    <section id="view-register" class="view-section hidden">
-      <div class="max-w-md mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-8 mt-6">
-        <div class="text-center mb-6">
-          <div class="w-12 h-12 rounded-2xl bg-teal-100 text-teal-600 flex items-center justify-center mx-auto mb-3 text-xl">
-            <i class="fa-solid fa-user-plus"></i>
-          </div>
-          <h1 class="text-2xl font-bold text-slate-900">Create Account</h1>
-          <p class="text-sm text-slate-500 mt-1">Join CebuCommute — stored locally in your browser.</p>
-        </div>
-
-        <form onsubmit="handleRegister(event)" class="space-y-4">
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Full Name</label>
-            <input type="text" id="regName" required placeholder="Juan Dela Cruz" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
-          </div>
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Email</label>
-            <input type="email" id="regEmail" required placeholder="juan@email.com" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
-          </div>
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Password</label>
-            <input type="password" id="regPassword" required minlength="6" placeholder="At least 6 characters" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
-          </div>
-          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl transition">
-            Create Account
-          </button>
-        </form>
-
-        <p class="text-center text-sm text-slate-500 mt-5">
-          Already have an account? <button onclick="switchView('login')" class="text-emerald-600 font-semibold hover:underline">Log in</button>
-        </p>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- FOOTER -->
-  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-      <span>&copy; 2026 CebuCommute — Static GitHub Pages Edition (OpenStreetMap + localStorage)</span>
-      <span>Fares &amp; times are estimates for Cebu City PUJs / Modern Jeeps / MyBus.</span>
     </div>
-  </footer>
+  </section>
+</main>
 
-  <!-- TOAST NOTIFICATION CONTAINER -->
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2"></div>
+<footer>
+  CebuCommute — Running 100% client-side on GitHub Pages with Leaflet + OpenStreetMap.
+</footer>
 
-  <script>
-    // =========================================================================
-    // 1. REAL CEBU CITY LANDMARKS & COORDINATES
-    // =========================================================================
-    const LANDMARKS = {
-      uc_main: { id: 'uc_main', name: 'UC Main Campus (Sanciangko St)', coords: [10.2966, 123.8965] },
-      colon: { id: 'colon', name: 'Colon Street', coords: [10.2953, 123.8986] },
-      fuente: { id: 'fuente', name: 'Fuente Osmeña Circle', coords: [10.3095, 123.8936] },
-      ayala: { id: 'ayala', name: 'Ayala Center Cebu', coords: [10.3181, 123.9050] },
-      it_park: { id: 'it_park', name: 'Cebu IT Park', coords: [10.3292, 123.9062] },
-      sm_city: { id: 'sm_city', name: 'SM City Cebu', coords: [10.3118, 123.9182] },
-      sm_seaside: { id: 'sm_seaside', name: 'SM Seaside City Cebu', coords: [10.2816, 123.8806] },
-      carbon: { id: 'carbon', name: 'Carbon Market', coords: [10.2907, 123.8988] },
-      banilad: { id: 'banilad', name: 'Banilad Town Centre', coords: [10.3408, 123.9119] },
-      talamban: { id: 'talamban', name: 'Talamban / USC-TC', coords: [10.3522, 123.9135] },
-      parkmall: { id: 'parkmall', name: 'Mandaue / Parkmall', coords: [10.3259, 123.9329] },
-      guadalupe: { id: 'guadalupe', name: 'Guadalupe Church', coords: [10.3204, 123.8856] }
-    };
+<script>
+// ===================== CEBU LANDMARKS (COORDINATES) =====================
+const LANDMARKS = {
+  "IT Park": [10.3292, 123.9056],
+  "Ayala Center Cebu": [10.3181, 123.9054],
+  "Fuente Osmena": [10.3103, 123.8935],
+  "Colon": [10.2968, 123.8997],
+  "UC Main": [10.2974, 123.8966],
+  "Carbon Market": [10.2925, 123.8990],
+  "SM City Cebu": [10.3118, 123.9182],
+  "SM Seaside": [10.2816, 123.8806],
+  "Parkmall": [10.3257, 123.9327],
+  "Pier 1": [10.2932, 123.9102],
+  "Capitol": [10.3173, 123.8913],
+  "JY Square Lahug": [10.3270, 123.8981],
+  "USC Talamban": [10.3543, 123.9114],
+  "Banilad Town Centre": [10.3396, 123.9098],
+  "Mabolo": [10.3204, 123.9125],
+  "Guadalupe": [10.3210, 123.8819],
+  "Labangon": [10.2950, 123.8794],
+  "Pardo": [10.2788, 123.8548],
+  "Bulacao": [10.2673, 123.8414],
+  "Talisay (Tabunok)": [10.2547, 123.8404],
+  "Minglanilla": [10.2449, 123.7964],
+  "Naga": [10.2094, 123.7586],
+  "Mandaue (Highway)": [10.3324, 123.9378],
+  "Mactan / Lapu-Lapu": [10.3147, 123.9502],
+  "South Bus Terminal": [10.2977, 123.8926],
+  "Urgello / SWU": [10.3016, 123.8918]
+};
 
-    const ROUTE_COLORS = ['#10b981', '#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#14b8a6'];
+// ===================== DEFAULT ROUTES (TRADITIONAL + MODERN) =====================
+const DEFAULT_ROUTES = [
+  { id: "r1", code: "04L", type: "Traditional", fare: 13, time: 25, stops: ["JY Square Lahug", "IT Park", "Ayala Center Cebu", "Mabolo", "SM City Cebu"] },
+  { id: "r2", code: "04M", type: "Traditional", fare: 13, time: 25, stops: ["JY Square Lahug", "Capitol", "Fuente Osmena", "Colon"] },
+  { id: "r3", code: "17B", type: "Traditional", fare: 13, time: 30, stops: ["IT Park", "JY Square Lahug", "Capitol", "Fuente Osmena", "Colon", "Carbon Market"] },
+  { id: "r4", code: "17C", type: "Traditional", fare: 13, time: 30, stops: ["IT Park", "JY Square Lahug", "Capitol", "Fuente Osmena", "UC Main", "Colon"] },
+  { id: "r5", code: "17D", type: "Traditional", fare: 13, time: 32, stops: ["IT Park", "Ayala Center Cebu", "Fuente Osmena", "Colon", "Carbon Market"] },
+  { id: "r6", code: "13C", type: "Traditional", fare: 15, time: 40, stops: ["USC Talamban", "Banilad Town Centre", "IT Park", "Ayala Center Cebu", "Fuente Osmena", "Colon"] },
+  { id: "r7", code: "13B", type: "Traditional", fare: 15, time: 38, stops: ["USC Talamban", "Banilad Town Centre", "Ayala Center Cebu", "Colon"] },
+  { id: "r8", code: "62B", type: "Traditional", fare: 15, time: 42, stops: ["USC Talamban", "Banilad Town Centre", "Ayala Center Cebu", "Capitol", "Colon", "Carbon Market"] },
+  { id: "r9", code: "62C", type: "Traditional", fare: 15, time: 42, stops: ["USC Talamban", "Banilad Town Centre", "Mabolo", "SM City Cebu", "Colon"] },
+  { id: "r10", code: "01K", type: "Traditional", fare: 13, time: 25, stops: ["Parkmall", "SM City Cebu", "Mabolo", "Pier 1", "Colon", "South Bus Terminal"] },
+  { id: "r11", code: "02B", type: "Traditional", fare: 13, time: 20, stops: ["Pier 1", "Colon", "UC Main", "South Bus Terminal"] },
+  { id: "r12", code: "03Q", type: "Traditional", fare: 13, time: 22, stops: ["Ayala Center Cebu", "Mabolo", "SM City Cebu"] },
+  { id: "r13", code: "06H", type: "Traditional", fare: 13, time: 25, stops: ["Guadalupe", "Capitol", "Fuente Osmena", "SM City Cebu"] },
+  { id: "r14", code: "08F", type: "Traditional", fare: 13, time: 22, stops: ["SM City Cebu", "Pier 1", "Colon", "UC Main"] },
+  { id: "r15", code: "09C", type: "Traditional", fare: 13, time: 24, stops: ["Labangon", "South Bus Terminal", "Colon", "UC Main"] },
+  { id: "r16", code: "10H", type: "Traditional", fare: 15, time: 30, stops: ["Bulacao", "Pardo", "South Bus Terminal", "Colon", "SM City Cebu"] },
+  { id: "r17", code: "10M", type: "Traditional", fare: 15, time: 32, stops: ["Bulacao", "Pardo", "South Bus Terminal", "Colon", "SM City Cebu"] },
+  { id: "r18", code: "12G", type: "Traditional", fare: 13, time: 26, stops: ["Labangon", "Urgello / SWU", "Colon", "SM City Cebu"] },
+  { id: "r19", code: "12L", type: "Traditional", fare: 13, time: 25, stops: ["Labangon", "Capitol", "Ayala Center Cebu"] },
+  { id: "r20", code: "14D", type: "Traditional", fare: 13, time: 22, stops: ["Ayala Center Cebu", "Capitol", "Fuente Osmena", "Colon"] },
+  { id: "r21", code: "20A", type: "Traditional", fare: 15, time: 35, stops: ["Mandaue (Highway)", "Parkmall", "Mabolo", "Ayala Center Cebu"] },
+  { id: "r22", code: "21A", type: "Traditional", fare: 15, time: 35, stops: ["Mandaue (Highway)", "SM City Cebu", "Colon"] },
+  { id: "r23", code: "42E", type: "Modern", fare: 20, time: 45, stops: ["Talisay (Tabunok)", "Bulacao", "Pardo", "SM Seaside", "South Bus Terminal", "Fuente Osmena", "Ayala Center Cebu", "IT Park"] },
+  { id: "r24", code: "MING-IT", type: "Modern", fare: 25, time: 55, stops: ["Minglanilla", "Talisay (Tabunok)", "Bulacao", "SM Seaside", "South Bus Terminal", "Fuente Osmena", "IT Park"] },
+  { id: "r25", code: "NAGA-IT", type: "Modern", fare: 30, time: 70, stops: ["Naga", "Minglanilla", "Talisay (Tabunok)", "SM Seaside", "Colon", "IT Park"] },
+  { id: "r26", code: "01Kx", type: "Modern", fare: 18, time: 35, stops: ["Parkmall", "SM City Cebu", "Colon", "SM Seaside"] },
+  { id: "r27", code: "13Cx", type: "Modern", fare: 18, time: 35, stops: ["USC Talamban", "Banilad Town Centre", "IT Park", "Ayala Center Cebu", "Colon"] },
+  { id: "r28", code: "BEEP-01", type: "Modern", fare: 18, time: 30, stops: ["Mactan / Lapu-Lapu", "Mandaue (Highway)", "Parkmall", "SM City Cebu", "IT Park"] },
+  { id: "r29", code: "MANGO-01", type: "Modern", fare: 16, time: 28, stops: ["SM Seaside", "South Bus Terminal", "UC Main", "Colon", "Fuente Osmena", "Ayala Center Cebu"] }
+];
 
-    // Default pre-seeded Cebu City routes
-    const DEFAULT_ROUTES = [
-      {
-        id: 'r1', origin: 'colon', dest: 'it_park',
-        codes: ['17B', '17C', '17D'], fare: 15, time: 28,
-        waypoints: ['colon', 'fuente', 'ayala', 'it_park'],
-        note: 'Classic downtown to IT Park route via Osmeña Blvd & Escario/Archbishop Reyes.'
-      },
-      {
-        id: 'r2', origin: 'uc_main', dest: 'ayala',
-        codes: ['14D', '04L'], fare: 13, time: 22,
-        waypoints: ['uc_main', 'fuente', 'ayala'],
-        note: 'Direct ride along Jones Ave / Osmeña Blvd to Ayala.'
-      },
-      {
-        id: 'r3', origin: 'sm_city', dest: 'it_park',
-        codes: ['04L', 'Modern 04L'], fare: 13, time: 20,
-        waypoints: ['sm_city', 'ayala', 'it_park'],
-        note: 'Passes right through Ayala Center Cebu terminal.'
-      },
-      {
-        id: 'r4', origin: 'fuente', dest: 'talamban',
-        codes: ['13C', '62C'], fare: 18, time: 35,
-        waypoints: ['fuente', 'ayala', 'banilad', 'talamban'],
-        note: 'Via Gov. Cuenco Ave & Banilad Town Centre to USC-TC.'
-      },
-      {
-        id: 'r5', origin: 'colon', dest: 'sm_seaside',
-        codes: ['MyBus', '01K'], fare: 25, time: 25,
-        waypoints: ['colon', 'carbon', 'sm_seaside'],
-        note: 'Fastest access via SRP (South Road Properties).'
-      },
-      {
-        id: 'r6', origin: 'ayala', dest: 'sm_city',
-        codes: ['04L', '06H'], fare: 13, time: 18,
-        waypoints: ['ayala', 'sm_city'],
-        note: 'Frequent modern jeep and traditional PUJ service.'
-      },
-      {
-        id: 'r7', origin: 'carbon', dest: 'guadalupe',
-        codes: ['06H', '06G'], fare: 14, time: 24,
-        waypoints: ['carbon', 'colon', 'fuente', 'guadalupe'],
-        note: 'Passes Vicente Sotto / Fuente heading up to Guadalupe.'
-      },
-      {
-        id: 'r8', origin: 'sm_city', dest: 'parkmall',
-        codes: ['01K', 'MyBus'], fare: 15, time: 18,
-        waypoints: ['sm_city', 'parkmall'],
-        note: 'Via North Reclamation Area to Mandaue / Parkmall.'
-      },
-      {
-        id: 'r9', origin: 'banilad', dest: 'it_park',
-        codes: ['13C', '17B'], fare: 13, time: 12,
-        waypoints: ['banilad', 'it_park'],
-        note: 'Short hop south down Gov. Cuenco Ave.'
-      },
-      {
-        id: 'r10', origin: 'guadalupe', dest: 'ayala',
-        codes: ['06H', '04L'], fare: 15, time: 22,
-        waypoints: ['guadalupe', 'fuente', 'ayala'],
-        note: 'Transfer-free during peak modern jeep trips.'
-      }
-    ];
+// ===================== STORAGE HELPERS =====================
+const LS_KEYS = {
+  routes: "cc_routes_v2",
+  users: "cc_users_v2",
+  currentUser: "cc_current_user_v2",
+  saved: "cc_saved_v2",
+  reports: "cc_reports_v2",
+  adminUser: "cc_admin_gh_user_v2",
+  adminSession: "cc_admin_session_v2"
+};
 
-    // =========================================================================
-    // 2. LOCALSTORAGE STATE HELPERS
-    // =========================================================================
-    const KEYS = {
-      users: 'cebucommute_users',
-      session: 'cebucommute_session',
-      routes: 'cebucommute_routes',
-      saved: 'cebucommute_saved',
-      reports: 'cebucommute_reports'
-    };
+function loadJSON(key, fallback) {
+  try {
+    const val = localStorage.getItem(key);
+    return val ? JSON.parse(val) : fallback;
+  } catch { return fallback; }
+}
+function saveJSON(key, val) {
+  localStorage.setItem(key, JSON.stringify(val));
+}
 
-    function getStore(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch {
-        return fallback;
-      }
-    }
+if (!localStorage.getItem(LS_KEYS.routes)) saveJSON(LS_KEYS.routes, DEFAULT_ROUTES);
+if (!localStorage.getItem(LS_KEYS.users)) saveJSON(LS_KEYS.users, []);
+if (!localStorage.getItem(LS_KEYS.saved)) saveJSON(LS_KEYS.saved, {});
+if (!localStorage.getItem(LS_KEYS.reports)) saveJSON(LS_KEYS.reports, []);
 
-    function setStore(key, val) {
-      localStorage.setItem(key, JSON.stringify(val));
-    }
+let routes = loadJSON(LS_KEYS.routes, DEFAULT_ROUTES);
+let users = loadJSON(LS_KEYS.users, []);
+let currentUser = loadJSON(LS_KEYS.currentUser, null);
+let adminSession = loadJSON(LS_KEYS.adminSession, null);
 
-    // Seed initial data if missing
-    function seedDatabase() {
-      const users = getStore(KEYS.users, []);
-      if (!users.some(u => u.email === 'admin@cebucommute.ph')) {
-        users.push({
-          id: 'admin_1',
-          name: 'Admin User',
-          email: 'admin@cebucommute.ph',
-          password: 'admin123',
-          role: 'admin'
-        });
-        setStore(KEYS.users, users);
-      }
+// ===================== MAP SETUP =====================
+const map = L.map("map").setView([10.3157, 123.8854], 13);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: "&copy; OpenStreetMap contributors"
+}).addTo(map);
 
-      if (!localStorage.getItem(KEYS.routes)) {
-        setStore(KEYS.routes, DEFAULT_ROUTES);
-      }
-      if (!localStorage.getItem(KEYS.reports)) {
-        setStore(KEYS.reports, [
-          {
-            id: 'rep_demo',
-            userName: 'Maria Santos',
-            userEmail: 'maria@example.com',
-            route: '13C (Fuente to Talamban)',
-            type: 'Heavy Traffic',
-            message: 'Slow moving near Banilad Town Centre around 5:30 PM.',
-            date: new Date().toLocaleString()
-          }
-        ]);
-      }
-    }
+const markerLayer = L.layerGroup().addTo(map);
+const routeLayer = L.layerGroup().addTo(map);
 
-    function getCurrentUser() {
-      return getStore(KEYS.session, null);
-    }
+function renderLandmarks() {
+  markerLayer.clearLayers();
+  const dl = document.getElementById("landmarksList");
+  dl.innerHTML = "";
+  Object.entries(LANDMARKS).forEach(([name, coords]) => {
+    const opt = document.createElement("option");
+    opt.value = name;
+    dl.appendChild(opt);
+    L.circleMarker(coords, {
+      radius: 6,
+      color: "#0f766e",
+      fillColor: "#14b8a6",
+      fillOpacity: 0.9,
+      weight: 2
+    })
+    .bindPopup(`<strong>${name}</strong>`)
+    .on("click", () => {
+      const orig = document.getElementById("originInput");
+      const dest = document.getElementById("destInput");
+      if (!orig.value) orig.value = name;
+      else dest.value = name;
+    })
+    .addTo(markerLayer);
+  });
+}
+renderLandmarks();
 
-    // Haversine distance in km
-    function calcDistanceKm(waypoints) {
-      let total = 0;
-      for (let i = 0; i < waypoints.length - 1; i++) {
-        const p1 = LANDMARKS[waypoints[i]]?.coords;
-        const p2 = LANDMARKS[waypoints[i + 1]]?.coords;
-        if (!p1 || !p2) continue;
-        const R = 6371;
-        const dLat = (p2[0] - p1[0]) * Math.PI / 180;
-        const dLon = (p2[1] - p1[1]) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) ** 2 +
-          Math.cos(p1[0] * Math.PI / 180) * Math.cos(p2[0] * Math.PI / 180) *
-          Math.sin(dLon / 2) ** 2;
-        total += R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      }
-      return (total * 1.25).toFixed(1); // approximate road winding factor
-    }
+function drawStopsPolyline(stopNames, color = "#0f766e") {
+  const latlngs = stopNames.map(s => LANDMARKS[s]).filter(Boolean);
+  if (latlngs.length < 2) return;
+  const line = L.polyline(latlngs, { color, weight: 5, opacity: 0.85 }).addTo(routeLayer);
+  stopNames.forEach((s, idx) => {
+    const c = LANDMARKS[s];
+    if (!c) return;
+    L.circleMarker(c, {
+      radius: idx === 0 || idx === stopNames.length - 1 ? 8 : 5,
+      color: color,
+      fillColor: "#fff",
+      fillOpacity: 1,
+      weight: 3
+    }).bindPopup(`<strong>${s}</strong>`).addTo(routeLayer);
+  });
+  return line;
+}
 
-    // =========================================================================
-    // 3. TOAST NOTIFICATIONS
-    // =========================================================================
-    function showToast(message, type = 'success') {
-      const container = document.getElementById('toastContainer');
-      const colors = {
-        success: 'bg-emerald-600 text-white',
-        error: 'bg-rose-600 text-white',
-        info: 'bg-navy-900 text-white'
-      };
-      const icons = {
-        success: 'fa-circle-check',
-        error: 'fa-circle-exclamation',
-        info: 'fa-circle-info'
-      };
-      const toast = document.createElement('div');
-      toast.className = `toast-enter flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
-      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transition = 'opacity 0.25s';
-        setTimeout(() => toast.remove(), 260);
-      }, 3200);
-    }
+// ===================== ROUTE FINDING (1-RIDE + 2-RIDE TRANSFERS) =====================
+function normalize(s) { return (s || "").trim().toLowerCase(); }
 
-    // =========================================================================
-    // 4. LEAFLET MAP SETUP
-    // =========================================================================
-    let map;
-    let landmarkMarkers = {};
-    let routeLayerGroup;
-    let mapClickMode = 'origin'; // 'origin' or 'dest'
+function findStopMatch(query, stops) {
+  const q = normalize(query);
+  if (!q) return -1;
+  let idx = stops.findIndex(s => normalize(s) === q);
+  if (idx !== -1) return idx;
+  return stops.findIndex(s => normalize(s).includes(q));
+}
 
-    function initMap() {
-      map = L.map('map', { zoomControl: true }).setView([10.3157, 123.8854], 13);
+function getSlice(stops, i, j) {
+  if (i <= j) return stops.slice(i, j + 1);
+  return stops.slice(j, i + 1).reverse();
+}
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19
-      }).addTo(map);
+function findRoutes() {
+  const origin = document.getElementById("originInput").value.trim();
+  const dest = document.getElementById("destInput").value.trim();
+  const filter = document.getElementById("typeFilter").value;
+  const resultsEl = document.getElementById("routeResults");
+  routeLayer.clearLayers();
 
-      routeLayerGroup = L.layerGroup().addTo(map);
-      renderLandmarkMarkers();
-    }
+  if (!origin || !dest) {
+    resultsEl.innerHTML = `<div class="alert alert-err">Please enter both a Starting Point and Destination.</div>`;
+    return;
+  }
+  if (normalize(origin) === normalize(dest)) {
+    resultsEl.innerHTML = `<div class="alert alert-info">You are already at your destination!</div>`;
+    return;
+  }
 
-    function createPinIcon(color) {
-      return L.divIcon({
-        className: 'custom-div-icon',
-        html: `<div style="background:${color};width:18px;height:18px;border-radius:9999px;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.35);"></div>`,
-        iconSize: [18, 18],
-        iconAnchor: [9, 9]
+  const pool = routes.filter(r => filter === "all" || r.type === filter);
+  const direct = [];
+
+  for (const r of pool) {
+    const i = findStopMatch(origin, r.stops);
+    const j = findStopMatch(dest, r.stops);
+    if (i !== -1 && j !== -1 && i !== j) {
+      direct.push({
+        kind: "direct",
+        route: r,
+        path: getSlice(r.stops, i, j),
+        fare: r.fare,
+        time: r.time
       });
     }
+  }
 
-    function renderLandmarkMarkers() {
-      const originId = document.getElementById('originSelect')?.value;
-      const destId = document.getElementById('destSelect')?.value;
-
-      Object.values(LANDMARKS).forEach(lm => {
-        let color = '#334155';
-        if (lm.id === originId) color = '#10b981';
-        if (lm.id === destId) color = '#f43f5e';
-
-        if (landmarkMarkers[lm.id]) {
-          landmarkMarkers[lm.id].setIcon(createPinIcon(color));
-        } else {
-          const marker = L.marker(lm.coords, { icon: createPinIcon(color) }).addTo(map);
-          marker.bindPopup(`
-            <div class="p-1 text-center">
-              <p class="font-bold text-slate-900 text-xs mb-2">${lm.name}</p>
-              <div class="flex gap-1.5 justify-center">
-                <button onclick="pickFromPopup('origin','${lm.id}')" class="px-2 py-1 text-[11px] font-semibold bg-emerald-600 text-white rounded-md hover:bg-emerald-700">Set Origin</button>
-                <button onclick="pickFromPopup('dest','${lm.id}')" class="px-2 py-1 text-[11px] font-semibold bg-rose-600 text-white rounded-md hover:bg-rose-700">Set Dest</button>
-              </div>
-            </div>
-          `);
-          marker.on('click', () => {
-            if (mapClickMode === 'origin') {
-              document.getElementById('originSelect').value = lm.id;
-              setMapClickMode('dest');
-              showToast(`Origin set to ${lm.name}`, 'info');
-            } else {
-              document.getElementById('destSelect').value = lm.id;
-              setMapClickMode('origin');
-              showToast(`Destination set to ${lm.name}`, 'info');
-            }
-            renderLandmarkMarkers();
-          });
-          landmarkMarkers[lm.id] = marker;
-        }
-      });
-    }
-
-    function pickFromPopup(type, id) {
-      if (type === 'origin') {
-        document.getElementById('originSelect').value = id;
-        setMapClickMode('dest');
-      } else {
-        document.getElementById('destSelect').value = id;
-        setMapClickMode('origin');
-      }
-      map.closePopup();
-      renderLandmarkMarkers();
-      showToast(`${type === 'origin' ? 'Origin' : 'Destination'} set to ${LANDMARKS[id].name}`, 'info');
-    }
-
-    function setMapClickMode(mode) {
-      mapClickMode = mode;
-      const badge = document.getElementById('clickModeBadge');
-      if (mode === 'origin') {
-        badge.textContent = 'Click Map: Origin';
-        badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
-      } else {
-        badge.textContent = 'Click Map: Destination';
-        badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
-      }
-    }
-
-    function resetMapView() {
-      map.setView([10.3157, 123.8854], 13);
-    }
-
-    function drawRouteOnMap(route, color = '#10b981') {
-      routeLayerGroup.clearLayers();
-      const coords = route.waypoints
-        .map(id => LANDMARKS[id]?.coords)
-        .filter(Boolean);
-
-      if (coords.length >= 2) {
-        const polyline = L.polyline(coords, {
-          color: color,
-          weight: 6,
-          opacity: 0.9,
-          lineJoin: 'round',
-          dashArray: route.isTransfer ? '10, 8' : null
-        }).addTo(routeLayerGroup);
-
-        map.fitBounds(polyline.getBounds(), { padding: [55, 55] });
-      }
-
-      // Highlight origin & destination pins
-      document.getElementById('originSelect').value = route.origin;
-      document.getElementById('destSelect').value = route.dest;
-      renderLandmarkMarkers();
-
-      // Show floating overlay
-      const overlay = document.getElementById('mapRouteOverlay');
-      document.getElementById('overlayCodes').innerHTML = route.codes
-        .map(c => `<span class="px-2 py-0.5 text-[11px] font-bold rounded-md bg-emerald-600 text-white">${c}</span>`)
-        .join('');
-      document.getElementById('overlayTitle').textContent = `${LANDMARKS[route.origin].name} → ${LANDMARKS[route.dest].name}`;
-      document.getElementById('overlayFare').textContent = `₱${route.fare}`;
-      document.getElementById('overlayTime').innerHTML = `<i class="fa-regular fa-clock mr-1"></i>~${route.time} mins`;
-      document.getElementById('overlayDist').innerHTML = `<i class="fa-solid fa-road mr-1"></i>${calcDistanceKm(route.waypoints)} km`;
-      overlay.classList.remove('hidden');
-    }
-
-    function hideMapOverlay() {
-      document.getElementById('mapRouteOverlay').classList.add('hidden');
-    }
-
-    // =========================================================================
-    // 5. POPULATE DROPDOWNS & ROUTE FINDER LOGIC
-    // =========================================================================
-    function populateDropdowns() {
-      const optionsHtml = `<option value="">-- Select Cebu Landmark --</option>` +
-        Object.values(LANDMARKS).map(l => `<option value="${l.id}">${l.name}</option>`).join('');
-
-      document.getElementById('originSelect').innerHTML = optionsHtml;
-      document.getElementById('destSelect').innerHTML = optionsHtml;
-      document.getElementById('adminOrigin').innerHTML = optionsHtml;
-      document.getElementById('adminDest').innerHTML = optionsHtml;
-
-      document.getElementById('originSelect').addEventListener('change', renderLandmarkMarkers);
-      document.getElementById('destSelect').addEventListener('change', renderLandmarkMarkers);
-    }
-
-    function swapLocations() {
-      const o = document.getElementById('originSelect');
-      const d = document.getElementById('destSelect');
-      const temp = o.value;
-      o.value = d.value;
-      d.value = temp;
-      renderLandmarkMarkers();
-    }
-
-    function clearRouteSearch() {
-      document.getElementById('originSelect').value = '';
-      document.getElementById('destSelect').value = '';
-      routeLayerGroup.clearLayers();
-      hideMapOverlay();
-      renderLandmarkMarkers();
-      renderRoutesList(getStore(KEYS.routes, DEFAULT_ROUTES), 'Showing all popular routes');
-    }
-
-    function findRoutes() {
-      const origin = document.getElementById('originSelect').value;
-      const dest = document.getElementById('destSelect').value;
-      const allRoutes = getStore(KEYS.routes, DEFAULT_ROUTES);
-
-      if (!origin && !dest) {
-        renderRoutesList(allRoutes, 'Showing all popular routes');
-        return;
-      }
-      if (origin && dest && origin === dest) {
-        showToast('Origin and destination cannot be the same.', 'error');
-        return;
-      }
-
-      // Direct routes (including reverse direction support)
-      let matches = allRoutes.filter(r => {
-        const fwd = (!origin || r.origin === origin) && (!dest || r.dest === dest);
-        const rev = origin && dest && r.origin === dest && r.dest === origin;
-        return fwd || rev;
-      }).map(r => {
-        if (origin && dest && r.origin === dest && r.dest === origin) {
-          return { ...r, origin: dest, dest: origin, waypoints: [...r.waypoints].reverse(), note: r.note + ' (Return trip)' };
-        }
-        return r;
-      });
-
-      // Suggest 1-transfer option if no direct route found
-      if (matches.length === 0 && origin && dest) {
-        for (const r1 of allRoutes) {
-          if (r1.origin !== origin && r1.dest !== origin) continue;
-          const mid = r1.origin === origin ? r1.dest : r1.origin;
-          const r2 = allRoutes.find(r => (r.origin === mid && r.dest === dest) || (r.dest === mid && r.origin === dest));
-          if (r2) {
-            const w1 = r1.origin === origin ? r1.waypoints : [...r1.waypoints].reverse();
-            const w2 = r2.origin === mid ? r2.waypoints : [...r2.waypoints].reverse();
-            matches.push({
-              id: `transfer_${r1.id}_${r2.id}`,
-              origin, dest,
-              codes: [`${r1.codes[0]} → Transfer at ${LANDMARKS[mid].name.split(' ')[0]} → ${r2.codes[0]}`],
-              fare: r1.fare + r2.fare,
-              time: r1.time + r2.time + 8,
-              waypoints: [...w1, ...w2.slice(1)],
-              note: `1-transfer trip via ${LANDMARKS[mid].name}.`,
-              isTransfer: true
-            });
-            break;
-          }
-        }
-      }
-
-      const label = matches.length
-        ? `Found ${matches.length} route${matches.length > 1 ? 's' : ''}`
-        : 'No direct or 1-transfer route found';
-      renderRoutesList(matches, label);
-
-      if (matches.length > 0) {
-        drawRouteOnMap(matches[0], ROUTE_COLORS[0]);
-      }
-    }
-
-    function renderRoutesList(routes, labelText) {
-      document.getElementById('resultsCount').textContent = labelText;
-      const container = document.getElementById('routesList');
-      const user = getCurrentUser();
-      const savedIds = user ? (getStore(KEYS.saved, {})[user.email] || []) : [];
-
-      if (!routes.length) {
-        container.innerHTML = `
-          <div class="text-center py-8 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-300">
-            <i class="fa-solid fa-route text-3xl text-slate-300 mb-2"></i>
-            <p class="text-sm font-semibold text-slate-600">No route match yet</p>
-            <p class="text-xs text-slate-400 mt-1">Try another landmark pair or ask an Admin to add this route.</p>
-          </div>`;
-        return;
-      }
-
-      container.innerHTML = routes.map((r, idx) => {
-        const color = ROUTE_COLORS[idx % ROUTE_COLORS.length];
-        const isSaved = savedIds.includes(r.id);
-        const dist = calcDistanceKm(r.waypoints);
-
-        return `
-          <div class="border border-slate-200 hover:border-emerald-400 rounded-xl p-4 bg-white hover:shadow-md transition cursor-pointer group" onclick='selectRouteCard("${r.id}", ${JSON.stringify(r).replace(/'/g, "&apos;")}, "${color}")'>
-            <div class="flex items-start justify-between gap-2 mb-2">
-              <div class="flex flex-wrap gap-1.5">
-                ${r.codes.map(c => `<span class="px-2 py-0.5 text-[11px] font-bold rounded-md text-white" style="background:${color}">${c}</span>`).join('')}
-              </div>
-              <span class="text-sm font-extrabold text-emerald-700 whitespace-nowrap">₱${r.fare}</span>
-            </div>
-            <p class="text-sm font-bold text-slate-900 leading-snug">
-              ${LANDMARKS[r.origin]?.name || r.origin}
-              <i class="fa-solid fa-arrow-right text-slate-400 mx-1 text-xs"></i>
-              ${LANDMARKS[r.dest]?.name || r.dest}
-            </p>
-            <p class="text-xs text-slate-500 mt-1">${r.note || ''}</p>
-            <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-slate-100">
-              <div class="flex items-center gap-3 text-xs text-slate-500 font-medium">
-                <span><i class="fa-regular fa-clock mr-1"></i>~${r.time} mins</span>
-                <span><i class="fa-solid fa-road mr-1"></i>${dist} km</span>
-              </div>
-              ${!r.isTransfer ? `
-                <button onclick="event.stopPropagation(); toggleSaveRoute('${r.id}')" class="text-xs font-semibold px-2.5 py-1 rounded-lg transition ${isSaved ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700'}">
-                  <i class="fa-${isSaved ? 'solid' : 'regular'} fa-bookmark mr-1"></i>${isSaved ? 'Saved' : 'Save'}
-                </button>` : ''}
-            </div>
-          </div>`;
-      }).join('');
-    }
-
-    function selectRouteCard(id, routeObj, color) {
-      drawRouteOnMap(routeObj, color);
-    }
-
-    // =========================================================================
-    // 6. SAVED ROUTES
-    // =========================================================================
-    function toggleSaveRoute(routeId) {
-      const user = getCurrentUser();
-      if (!user) {
-        showToast('Please log in to save routes.', 'info');
-        switchView('login');
-        return;
-      }
-      const savedMap = getStore(KEYS.saved, {});
-      const list = savedMap[user.email] || [];
-      const idx = list.indexOf(routeId);
-      if (idx >= 0) {
-        list.splice(idx, 1);
-        showToast('Route removed from Saved.', 'info');
-      } else {
-        list.push(routeId);
-        showToast('Route bookmarked to Saved!', 'success');
-      }
-      savedMap[user.email] = list;
-      setStore(KEYS.saved, savedMap);
-      findRoutes();
-      renderSavedRoutes();
-    }
-
-    function renderSavedRoutes() {
-      const container = document.getElementById('savedRoutesContainer');
-      const user = getCurrentUser();
-      if (!user) {
-        container.innerHTML = `
-          <div class="col-span-full text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
-            <i class="fa-solid fa-lock text-3xl text-slate-300 mb-3"></i>
-            <p class="text-sm font-semibold text-slate-700">Log in to view your saved routes</p>
-            <button onclick="switchView('login')" class="mt-3 px-5 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl">Go to Login</button>
-          </div>`;
-        return;
-      }
-
-      const savedIds = getStore(KEYS.saved, {})[user.email] || [];
-      const allRoutes = getStore(KEYS.routes, DEFAULT_ROUTES);
-      const savedRoutes = allRoutes.filter(r => savedIds.includes(r.id));
-
-      if (!savedRoutes.length) {
-        container.innerHTML = `
-          <div class="col-span-full text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
-            <i class="fa-regular fa-bookmark text-3xl text-slate-300 mb-3"></i>
-            <p class="text-sm font-semibold text-slate-700">No saved routes yet</p>
-            <p class="text-xs text-slate-500 mt-1">Click "Save" on any route in Find Routes to bookmark it here.</p>
-          </div>`;
-        return;
-      }
-
-      container.innerHTML = savedRoutes.map(r => `
-        <div class="border border-slate-200 rounded-xl p-4 bg-white shadow-sm flex flex-col justify-between">
+  let html = "";
+  if (direct.length > 0) {
+    html += `<div style="margin-top:12px; font-size:0.84rem; font-weight:700; color:var(--primary-dark);">Direct 1-Ride Options (${direct.length})</div>`;
+    direct.forEach((d, idx) => {
+      const codeCls = d.route.type === "Modern" ? "route-code modern" : "route-code";
+      const key = `direct-${d.route.id}-${normalize(origin)}-${normalize(dest)}`;
+      html += `
+        <div class="route-card" onclick='previewDirect(${JSON.stringify(d.path)}, "${d.route.type === "Modern" ? "#2563eb" : "#0f766e"}")'>
           <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex flex-wrap gap-1">${r.codes.map(c => `<span class="px-2 py-0.5 text-[11px] font-bold rounded bg-emerald-600 text-white">${c}</span>`).join('')}</div>
-              <span class="font-extrabold text-emerald-700">₱${r.fare}</span>
-            </div>
-            <p class="text-sm font-bold text-slate-900">${LANDMARKS[r.origin]?.name} → ${LANDMARKS[r.dest]?.name}</p>
-            <p class="text-xs text-slate-500 mt-1">${r.note || ''}</p>
+            <span class="${codeCls}">${d.route.code}</span>
+            <strong>${d.route.type} Jeepney</strong>
           </div>
-          <div class="flex gap-2 mt-4 pt-3 border-t border-slate-100">
-            <button onclick='viewSavedOnMap(${JSON.stringify(r).replace(/'/g, "&apos;")})' class="flex-1 text-xs font-semibold py-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
-              <i class="fa-solid fa-map mr-1"></i>View on Map
-            </button>
-            <button onclick="toggleSaveRoute('${r.id}')" class="px-3 text-xs font-semibold py-2 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100">
-              <i class="fa-solid fa-trash"></i>
-            </button>
+          <div style="font-size:0.83rem; margin-top:4px;">${d.path.join(" → ")}</div>
+          <div class="route-meta">
+            <span>💵 ₱${d.fare}</span>
+            <span>⏱ ~${d.time} min</span>
+          </div>
+          <div class="route-actions">
+            <button class="btn btn-sm btn-outline" onclick='event.stopPropagation(); saveBookmark("${key}", "${d.route.code} (${d.route.type})", "${d.path[0]} → ${d.path[d.path.length-1]}", ${d.fare})'>⭐ Save</button>
           </div>
         </div>
-      `).join('');
-    }
-
-    function viewSavedOnMap(route) {
-      switchView('plan');
-      setTimeout(() => {
-        map.invalidateSize();
-        drawRouteOnMap(route, '#10b981');
-      }, 100);
-    }
-
-    // =========================================================================
-    // 7. REPORT SUBMISSION
-    // =========================================================================
-    function updateReportAccess() {
-      const user = getCurrentUser();
-      document.getElementById('reportLoginNotice').classList.toggle('hidden', !!user);
-      document.getElementById('reportSubmitBtn').disabled = !user;
-      document.getElementById('reportSubmitBtn').classList.toggle('opacity-50', !user);
-    }
-
-    function submitReport(e) {
-      e.preventDefault();
-      const user = getCurrentUser();
-      if (!user) {
-        showToast('Please log in to submit a report.', 'error');
-        return;
-      }
-
-      const reports = getStore(KEYS.reports, []);
-      reports.unshift({
-        id: 'rep_' + Date.now(),
-        userName: user.name,
-        userEmail: user.email,
-        route: document.getElementById('reportRoute').value.trim(),
-        type: document.getElementById('reportType').value,
-        message: document.getElementById('reportMessage').value.trim(),
-        date: new Date().toLocaleString()
-      });
-      setStore(KEYS.reports, reports);
-      document.getElementById('reportForm').reset();
-      showToast('Report submitted! Thank you for helping Cebu commuters.', 'success');
-    }
-
-    // =========================================================================
-    // 8. ADMIN DASHBOARD
-    // =========================================================================
-    function renderAdminDashboard() {
-      const routes = getStore(KEYS.routes, DEFAULT_ROUTES);
-      const users = getStore(KEYS.users, []);
-      const reports = getStore(KEYS.reports, []);
-
-      document.getElementById('statTotalRoutes').textContent = routes.length;
-      document.getElementById('statTotalUsers').textContent = users.length;
-      document.getElementById('statTotalReports').textContent = reports.length;
-
-      // Routes table
-      document.getElementById('adminRoutesTable').innerHTML = routes.map(r => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 font-medium text-slate-900">${LANDMARKS[r.origin]?.name || r.origin} → ${LANDMARKS[r.dest]?.name || r.dest}</td>
-          <td class="px-4 py-3">${r.codes.map(c => `<span class="px-2 py-0.5 text-[11px] font-bold rounded bg-slate-200 text-slate-800 mr-1">${c}</span>`).join('')}</td>
-          <td class="px-4 py-3 font-bold text-emerald-700">₱${r.fare}</td>
-          <td class="px-4 py-3 text-slate-600">${r.time} mins</td>
-          <td class="px-4 py-3 text-right">
-            <button onclick="adminRemoveRoute('${r.id}')" class="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold">
-              <i class="fa-solid fa-trash mr-1"></i>Remove
-            </button>
-          </td>
-        </tr>
-      `).join('');
-
-      // Reports table
-      document.getElementById('adminReportsTable').innerHTML = reports.length ? reports.map(rep => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3">
-            <p class="font-semibold text-slate-900">${rep.userName}</p>
-            <p class="text-xs text-slate-500">${rep.userEmail}</p>
-          </td>
-          <td class="px-4 py-3 font-medium">${rep.route}</td>
-          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">${rep.type}</span></td>
-          <td class="px-4 py-3 text-slate-600 max-w-xs">${rep.message}</td>
-          <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${rep.date}</td>
-          <td class="px-4 py-3 text-right">
-            <button onclick="adminDeleteReport('${rep.id}')" class="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">
-              <i class="fa-solid fa-check mr-1"></i>Resolve
-            </button>
-          </td>
-        </tr>
-      `).join('') : `<tr><td colspan="6" class="text-center py-6 text-slate-400">No open reports! Everything looks clear.</td></tr>`;
-    }
-
-    function adminAddRoute(e) {
-      e.preventDefault();
-      const origin = document.getElementById('adminOrigin').value;
-      const dest = document.getElementById('adminDest').value;
-      if (origin === dest) {
-        showToast('Origin and destination must be different.', 'error');
-        return;
-      }
-      const codes = document.getElementById('adminCodes').value.split(',').map(s => s.trim()).filter(Boolean);
-      const fare = Number(document.getElementById('adminFare').value);
-      const time = Number(document.getElementById('adminTime').value);
-      const note = document.getElementById('adminNote').value.trim();
-
-      const routes = getStore(KEYS.routes, DEFAULT_ROUTES);
-      routes.unshift({
-        id: 'r_' + Date.now(),
-        origin, dest, codes, fare, time,
-        waypoints: [origin, dest],
-        note: note || 'Added by Admin.'
-      });
-      setStore(KEYS.routes, routes);
-      document.getElementById('adminAddRouteForm').reset();
-      renderAdminDashboard();
-      showToast('New route added and live on the map!', 'success');
-    }
-
-    function adminRemoveRoute(id) {
-      const routes = getStore(KEYS.routes, DEFAULT_ROUTES).filter(r => r.id !== id);
-      setStore(KEYS.routes, routes);
-      renderAdminDashboard();
-      showToast('Route removed.', 'info');
-    }
-
-    function adminDeleteReport(id) {
-      const reports = getStore(KEYS.reports, []).filter(r => r.id !== id);
-      setStore(KEYS.reports, reports);
-      renderAdminDashboard();
-      showToast('Report marked as resolved.', 'success');
-    }
-
-    // =========================================================================
-    // 9. AUTHENTICATION & NAVIGATION
-    // =========================================================================
-    function renderAuthHeader() {
-      const user = getCurrentUser();
-      const area = document.getElementById('authHeaderArea');
-      const isAdmin = user?.role === 'admin';
-
-      document.getElementById('navAdminBtn').classList.toggle('hidden', !isAdmin);
-      document.getElementById('mobileNavAdminBtn').classList.toggle('hidden', !isAdmin);
-
-      if (user) {
-        area.innerHTML = `
-          <div class="flex items-center gap-2">
-            <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-800 text-slate-200 border border-slate-700">
-              <i class="fa-solid ${isAdmin ? 'fa-shield-halved text-indigo-400' : 'fa-user text-emerald-400'}"></i>
-              ${user.name}
-            </span>
-            <button onclick="logout()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white transition">
-              Logout
-            </button>
-          </div>`;
-      } else {
-        area.innerHTML = `
-          <button onclick="switchView('login')" class="text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg text-slate-200 hover:bg-slate-800 transition">Log In</button>
-          <button onclick="switchView('register')" class="text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition">Sign Up</button>`;
-      }
-    }
-
-    function handleLogin(e) {
-      e.preventDefault();
-      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-      const password = document.getElementById('loginPassword').value;
-      const users = getStore(KEYS.users, []);
-      const found = users.find(u => u.email.toLowerCase() === email && u.password === password);
-
-      if (!found) {
-        showToast('Invalid email or password.', 'error');
-        return;
-      }
-
-      setStore(KEYS.session, found);
-      renderAuthHeader();
-      showToast(`Welcome back, ${found.name}!`, 'success');
-      switchView(found.role === 'admin' ? 'admin' : 'plan');
-    }
-
-    function handleRegister(e) {
-      e.preventDefault();
-      const name = document.getElementById('regName').value.trim();
-      const email = document.getElementById('regEmail').value.trim().toLowerCase();
-      const password = document.getElementById('regPassword').value;
-      const users = getStore(KEYS.users, []);
-
-      if (users.some(u => u.email.toLowerCase() === email)) {
-        showToast('An account with that email already exists.', 'error');
-        return;
-      }
-
-      const newUser = { id: 'u_' + Date.now(), name, email, password, role: 'user' };
-      users.push(newUser);
-      setStore(KEYS.users, users);
-      setStore(KEYS.session, newUser);
-      renderAuthHeader();
-      showToast('Account created successfully!', 'success');
-      switchView('plan');
-    }
-
-    function logout() {
-      localStorage.removeItem(KEYS.session);
-      renderAuthHeader();
-      showToast('Logged out.', 'info');
-      switchView('plan');
-    }
-
-    function switchView(viewName) {
-      if (viewName === 'admin' && getCurrentUser()?.role !== 'admin') {
-        showToast('Admin access required.', 'error');
-        return;
-      }
-
-      document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
-      document.getElementById(`view-${viewName}`).classList.remove('hidden');
-
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.classList.toggle('bg-slate-800', btn.dataset.nav === viewName);
-        btn.classList.toggle('text-white', btn.dataset.nav === viewName);
-      });
-
-      if (viewName === 'plan') {
-        setTimeout(() => map.invalidateSize(), 100);
-        findRoutes();
-      } else if (viewName === 'saved') {
-        renderSavedRoutes();
-      } else if (viewName === 'report') {
-        updateReportAccess();
-      } else if (viewName === 'admin') {
-        renderAdminDashboard();
-      }
-    }
-
-    // =========================================================================
-    // 10. INITIALIZE ON LOAD
-    // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
-      seedDatabase();
-      populateDropdowns();
-      initMap();
-      renderAuthHeader();
-      renderRoutesList(getStore(KEYS.routes, DEFAULT_ROUTES), 'Showing all popular routes');
+      `;
     });
-  </script>
+    previewDirect(direct[0].path, direct[0].route.type === "Modern" ? "#2563eb" : "#0f766e");
+  }
+
+  // Automatic 2-ride transfer search
+  const transfers = [];
+  const seenPairs = new Set();
+  if (direct.length === 0) {
+    for (const r1 of pool) {
+      const i1 = findStopMatch(origin, r1.stops);
+      if (i1 === -1) continue;
+      for (const r2 of pool) {
+        if (r1.id === r2.id) continue;
+        const j2 = findStopMatch(dest, r2.stops);
+        if (j2 === -1) continue;
+
+        for (const stop of r1.stops) {
+          if (normalize(stop) === normalize(origin) || normalize(stop) === normalize(dest)) continue;
+          const t1 = r1.stops.indexOf(stop);
+          const t2 = r2.stops.indexOf(stop);
+          if (t2 !== -1 && t1 !== i1 && t2 !== j2) {
+            const sig = `${r1.code}|${stop}|${r2.code}`;
+            if (seenPairs.has(sig)) continue;
+            seenPairs.add(sig);
+            const path1 = getSlice(r1.stops, i1, t1);
+            const path2 = getSlice(r2.stops, t2, j2);
+            transfers.push({
+              r1, r2, transferStop: stop, path1, path2,
+              fare: r1.fare + r2.fare,
+              time: Math.round((r1.time + r2.time) * 0.75) + 5
+            });
+            if (transfers.length >= 6) break;
+          }
+        }
+        if (transfers.length >= 6) break;
+      }
+      if (transfers.length >= 6) break;
+    }
+
+    if (transfers.length > 0) {
+      html += `<div style="margin-top:12px; font-size:0.84rem; font-weight:700; color:#b45309;">No direct ride — Suggested 2-Ride Transfers (${transfers.length})</div>`;
+      transfers.forEach(tr => {
+        const c1 = tr.r1.type === "Modern" ? "route-code modern" : "route-code";
+        const c2 = tr.r2.type === "Modern" ? "route-code modern" : "route-code";
+        const key = `tr-${tr.r1.id}-${tr.r2.id}-${tr.transferStop}`;
+        html += `
+          <div class="route-card transfer" onclick='previewTransfer(${JSON.stringify(tr.path1)}, ${JSON.stringify(tr.path2)})'>
+            <div><span class="route-code transfer-tag">2 RIDES</span> <strong>Transfer at ${tr.transferStop}</strong></div>
+            <div style="font-size:0.83rem; margin-top:6px;">
+              <strong>1.</strong> <span class="${c1}">${tr.r1.code}</span> ${tr.path1.join(" → ")}<br/>
+              <strong>2.</strong> <span class="${c2}">${tr.r2.code}</span> ${tr.path2.join(" → ")}
+            </div>
+            <div class="route-meta">
+              <span>💵 Total ₱${tr.fare}</span>
+              <span>⏱ ~${tr.time} min</span>
+            </div>
+            <div class="route-actions">
+              <button class="btn btn-sm btn-outline" onclick='event.stopPropagation(); saveBookmark("${key}", "${tr.r1.code} → ${tr.r2.code}", "${tr.path1[0]} → ${tr.transferStop} → ${tr.path2[tr.path2.length-1]}", ${tr.fare})'>⭐ Save</button>
+            </div>
+          </div>
+        `;
+      });
+      previewTransfer(transfers[0].path1, transfers[0].path2);
+    } else {
+      html = `<div class="alert alert-err">No direct or 2-ride routes found matching those locations. Try checking the landmark names from the dropdown.</div>`;
+    }
+  }
+
+  resultsEl.innerHTML = html;
+}
+
+window.previewDirect = function(path, color) {
+  routeLayer.clearLayers();
+  const line = drawStopsPolyline(path, color);
+  if (line) map.fitBounds(line.getBounds(), { padding: [40, 40] });
+};
+
+window.previewTransfer = function(path1, path2) {
+  routeLayer.clearLayers();
+  const l1 = drawStopsPolyline(path1, "#0f766e");
+  const l2 = drawStopsPolyline(path2, "#d97706");
+  const group = L.featureGroup([l1, l2].filter(Boolean));
+  if (group.getLayers().length) map.fitBounds(group.getBounds(), { padding: [40, 40] });
+};
+
+// ===================== BOOKMARKS / SAVED =====================
+window.saveBookmark = function(id, label, desc, fare) {
+  if (!currentUser) {
+    alert("Please log in with a username first to save routes.");
+    switchTab("auth");
+    return;
+  }
+  const allSaved = loadJSON(LS_KEYS.saved, {});
+  const mine = allSaved[currentUser] || [];
+  if (mine.some(x => x.id === id)) {
+    alert("Already saved!");
+    return;
+  }
+  mine.push({ id, label, desc, fare, savedAt: new Date().toLocaleDateString() });
+  allSaved[currentUser] = mine;
+  saveJSON(LS_KEYS.saved, allSaved);
+  alert("Route saved to your account!");
+  renderSaved();
+};
+
+window.removeBookmark = function(id) {
+  if (!currentUser) return;
+  const allSaved = loadJSON(LS_KEYS.saved, {});
+  allSaved[currentUser] = (allSaved[currentUser] || []).filter(x => x.id !== id);
+  saveJSON(LS_KEYS.saved, allSaved);
+  renderSaved();
+};
+
+function renderSaved() {
+  const el = document.getElementById("savedList");
+  if (!currentUser) {
+    el.innerHTML = `<div class="empty">Log in with a username on the <strong>Account</strong> tab to view your saved routes.</div>`;
+    return;
+  }
+  const mine = (loadJSON(LS_KEYS.saved, {}))[currentUser] || [];
+  if (!mine.length) {
+    el.innerHTML = `<div class="empty">No saved routes yet. Search for a route and click Save!</div>`;
+    return;
+  }
+  el.innerHTML = mine.map(item => `
+    <div class="route-card">
+      <strong>${item.label}</strong>
+      <div style="font-size:0.84rem; margin-top:3px;">${item.desc}</div>
+      <div class="route-meta"><span>💵 ₱${item.fare}</span><span>Saved ${item.savedAt}</span></div>
+      <div class="route-actions">
+        <button class="btn btn-sm btn-danger" onclick="removeBookmark('${item.id}')">Remove</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+// ===================== REPORTS =====================
+document.getElementById("btnSubmitReport").addEventListener("click", () => {
+  const route = document.getElementById("reportRoute").value.trim();
+  const type = document.getElementById("reportType").value;
+  const msg = document.getElementById("reportMsg").value.trim();
+  const fb = document.getElementById("reportFeedback");
+  if (!route || !msg) {
+    fb.innerHTML = `<div class="alert alert-err">Please enter both the route/area and details.</div>`;
+    return;
+  }
+  const reports = loadJSON(LS_KEYS.reports, []);
+  reports.unshift({
+    id: "rep_" + Date.now(),
+    date: new Date().toLocaleString(),
+    user: currentUser || "Guest",
+    route, type, msg
+  });
+  saveJSON(LS_KEYS.reports, reports);
+  document.getElementById("reportRoute").value = "";
+  document.getElementById("reportMsg").value = "";
+  fb.innerHTML = `<div class="alert alert-ok">Report submitted! Thank you for helping Cebu commuters.</div>`;
+  renderAdmin();
+});
+
+// ===================== USER AUTH (USERNAME ONLY) =====================
+function updateHeaderUser() {
+  const pill = document.getElementById("userStatus");
+  if (adminSession) {
+    pill.style.display = "flex";
+    pill.innerHTML = `<span>🔑 Admin: <strong>${adminSession}</strong></span> <button id="btnLogoutAll">Log out</button>`;
+    document.getElementById("btnLogoutAll").onclick = logoutAll;
+  } else if (currentUser) {
+    pill.style.display = "flex";
+    pill.innerHTML = `<span>👤 <strong>${currentUser}</strong></span> <button id="btnLogoutAll">Log out</button>`;
+    document.getElementById("btnLogoutAll").onclick = logoutAll;
+  } else {
+    pill.style.display = "none";
+  }
+}
+
+function logoutAll() {
+  currentUser = null;
+  adminSession = null;
+  localStorage.removeItem(LS_KEYS.currentUser);
+  localStorage.removeItem(LS_KEYS.adminSession);
+  updateHeaderUser();
+  renderAdmin();
+  renderSaved();
+  switchTab("planner");
+}
+
+document.getElementById("btnRegister").addEventListener("click", () => {
+  const u = document.getElementById("regUser").value.trim();
+  const p = document.getElementById("regPass").value;
+  const msg = document.getElementById("regMsg");
+  if (u.length < 3 || p.length < 4) {
+    msg.innerHTML = `<div class="alert alert-err">Username must be 3+ chars and password 4+ chars.</div>`;
+    return;
+  }
+  users = loadJSON(LS_KEYS.users, []);
+  if (users.some(x => x.username.toLowerCase() === u.toLowerCase())) {
+    msg.innerHTML = `<div class="alert alert-err">That username is already taken.</div>`;
+    return;
+  }
+  users.push({ username: u, password: p });
+  saveJSON(LS_KEYS.users, users);
+  currentUser = u;
+  saveJSON(LS_KEYS.currentUser, currentUser);
+  msg.innerHTML = `<div class="alert alert-ok">Account created and logged in as <strong>${u}</strong>!</div>`;
+  updateHeaderUser();
+  renderSaved();
+});
+
+document.getElementById("btnLogin").addEventListener("click", () => {
+  const u = document.getElementById("loginUser").value.trim();
+  const p = document.getElementById("loginPass").value;
+  const msg = document.getElementById("loginMsg");
+  users = loadJSON(LS_KEYS.users, []);
+  const found = users.find(x => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
+  if (!found) {
+    msg.innerHTML = `<div class="alert alert-err">Invalid username or password.</div>`;
+    return;
+  }
+  currentUser = found.username;
+  saveJSON(LS_KEYS.currentUser, currentUser);
+  msg.innerHTML = `<div class="alert alert-ok">Welcome back, <strong>${found.username}</strong>!</div>`;
+  updateHeaderUser();
+  renderSaved();
+});
+
+// ===================== ADMIN AUTH (GITHUB PAT) =====================
+document.getElementById("btnAdminLogin").addEventListener("click", async () => {
+  const pat = document.getElementById("adminPat").value.trim();
+  const expectedInput = document.getElementById("adminGhUser").value.trim();
+  const msg = document.getElementById("adminAuthMsg");
+
+  if (!pat) {
+    msg.innerHTML = `<div class="alert alert-err">Please paste your GitHub Personal Access Token.</div>`;
+    return;
+  }
+  msg.innerHTML = `<div class="alert alert-info">Verifying GitHub key...</div>`;
+
+  try {
+    const res = await fetch("https://api.github.com/user", {
+      headers: {
+        Authorization: `Bearer ${pat}`,
+        Accept: "application/vnd.github+json"
+      }
+    });
+    if (!res.ok) {
+      msg.innerHTML = `<div class="alert alert-err">GitHub rejected this key (HTTP ${res.status}). Check that your token is valid and not expired.</div>`;
+      return;
+    }
+    const data = await res.json();
+    const ghLogin = data.login;
+    const savedAdmin = localStorage.getItem(LS_KEYS.adminUser);
+
+    if (expectedInput) {
+      localStorage.setItem(LS_KEYS.adminUser, expectedInput);
+    }
+    const requiredUser = expectedInput || savedAdmin;
+    if (requiredUser && ghLogin.toLowerCase() !== requiredUser.toLowerCase()) {
+      msg.innerHTML = `<div class="alert alert-err">This key belongs to <strong>${ghLogin}</strong>, not configured admin <strong>${requiredUser}</strong>.</div>`;
+      return;
+    }
+    if (!savedAdmin && !expectedInput) {
+      localStorage.setItem(LS_KEYS.adminUser, ghLogin);
+    }
+    adminSession = ghLogin;
+    saveJSON(LS_KEYS.adminSession, adminSession);
+    document.getElementById("adminPat").value = "";
+    msg.innerHTML = "";
+    updateHeaderUser();
+    renderAdmin();
+  } catch (err) {
+    msg.innerHTML = `<div class="alert alert-err">Network error verifying GitHub key: ${err.message}</div>`;
+  }
+});
+
+// ===================== ADMIN DASHBOARD =====================
+function renderAdmin() {
+  const gate = document.getElementById("adminGate");
+  const dash = document.getElementById("adminDashboard");
+  if (!adminSession) {
+    gate.style.display = "block";
+    dash.style.display = "none";
+    return;
+  }
+  gate.style.display = "none";
+  dash.style.display = "block";
+
+  routes = loadJSON(LS_KEYS.routes, DEFAULT_ROUTES);
+  const reports = loadJSON(LS_KEYS.reports, []);
+  users = loadJSON(LS_KEYS.users, []);
+
+  document.getElementById("statRoutes").textContent = routes.length;
+  document.getElementById("statReports").textContent = reports.length;
+  document.getElementById("statUsers").textContent = users.length;
+
+  const rt = document.getElementById("adminRoutesTable");
+  rt.innerHTML = routes.map(r => `
+    <tr>
+      <td><span class="${r.type === "Modern" ? "route-code modern" : "route-code"}">${r.code}</span></td>
+      <td>${r.type}</td>
+      <td>${r.stops.join(" → ")}</td>
+      <td>₱${r.fare}</td>
+      <td>${r.time}m</td>
+      <td><button class="btn btn-sm btn-danger" onclick="deleteRoute('${r.id}')">Remove</button></td>
+    </tr>
+  `).join("");
+
+  const rpt = document.getElementById("adminReportsTable");
+  rpt.innerHTML = reports.length ? reports.map(rep => `
+    <tr>
+      <td>${rep.date}</td>
+      <td>${rep.user}</td>
+      <td>${rep.route}</td>
+      <td>${rep.type}</td>
+      <td>${rep.msg}</td>
+      <td><button class="btn btn-sm btn-danger" onclick="deleteReport('${rep.id}')">Resolve</button></td>
+    </tr>
+  `).join("") : `<tr><td colspan="6" class="empty">No reports submitted yet.</td></tr>`;
+}
+
+document.getElementById("btnAddRoute").addEventListener("click", () => {
+  const code = document.getElementById("newCode").value.trim();
+  const type = document.getElementById("newType").value;
+  const fare = Number(document.getElementById("newFare").value) || 13;
+  const time = Number(document.getElementById("newTime").value) || 25;
+  const stopsRaw = document.getElementById("newStops").value.split(",").map(s => s.trim()).filter(Boolean);
+  const msg = document.getElementById("adminRouteMsg");
+
+  if (!code || stopsRaw.length < 2) {
+    msg.innerHTML = `<div class="alert alert-err">Provide a route code and at least 2 comma-separated stops.</div>`;
+    return;
+  }
+  routes.push({ id: "r_" + Date.now(), code, type, fare, time, stops: stopsRaw });
+  saveJSON(LS_KEYS.routes, routes);
+  document.getElementById("newCode").value = "";
+  document.getElementById("newStops").value = "";
+  msg.innerHTML = `<div class="alert alert-ok">Added route <strong>${code}</strong>!</div>`;
+  renderAdmin();
+});
+
+window.deleteRoute = function(id) {
+  routes = routes.filter(r => r.id !== id);
+  saveJSON(LS_KEYS.routes, routes);
+  renderAdmin();
+};
+
+window.deleteReport = function(id) {
+  const reports = loadJSON(LS_KEYS.reports, []).filter(r => r.id !== id);
+  saveJSON(LS_KEYS.reports, reports);
+  renderAdmin();
+};
+
+// ===================== NAVIGATION =====================
+function switchTab(tabId) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll("#mainNav button").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + tabId).classList.add("active");
+  const btn = document.querySelector(`#mainNav button[data-tab="${tabId}"]`);
+  if (btn) btn.classList.add("active");
+  if (tabId === "planner") setTimeout(() => map.invalidateSize(), 150);
+  if (tabId === "saved") renderSaved();
+  if (tabId === "admin") renderAdmin();
+}
+
+document.querySelectorAll("#mainNav button").forEach(b => {
+  b.addEventListener("click", () => switchTab(b.dataset.tab));
+});
+
+document.getElementById("btnFindRoute").addEventListener("click", findRoutes);
+document.getElementById("btnSwap").addEventListener("click", () => {
+  const o = document.getElementById("originInput");
+  const d = document.getElementById("destInput");
+  [o.value, d.value] = [d.value, o.value];
+});
+
+updateHeaderUser();
+renderSaved();
+renderAdmin();
+</script>
 </body>
 </html>
