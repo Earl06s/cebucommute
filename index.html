@@ -8,7 +8,155 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="css/style.css">
+  <style>
+:root {
+  --bg: #f2eee3;
+  --card: #ffffff;
+  --field: #f0ebdf;
+  --line: #e3dccb;
+  --ink: #0f1b2d;
+  --muted: #5d6675;
+  --orange: #f26b3a;
+  --green: #1f8a5f;
+  --map: #e9e2d0;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "Inter", system-ui, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; }
+a { color: inherit; }
+
+/* Mobile-first column, centered on larger screens */
+.app { max-width: 440px; min-height: 100vh; margin: 0 auto; }
+.header { padding: 0 24px; }
+.logo-row { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.logo { font-weight: 800; font-size: 20px; letter-spacing: -.02em; text-decoration: none; }
+.logo span { color: var(--orange); }
+.back { font-size: 13px; text-decoration: none; }
+.tabs { display: flex; gap: 6px; padding: 0 0 12px; margin: 0 -4px; flex-wrap: wrap; }
+.tab { font-size: 13px; font-weight: 500; padding: 8px 11px; border-radius: 8px; text-decoration: none; }
+.tab.active { background: var(--ink); color: #fff; }
+.content { padding: 8px 24px 40px; }
+
+/* Type */
+h1, .h1, .h2 { margin: 24px 0 8px; letter-spacing: -.02em; line-height: 1.12; font-weight: 800; }
+.h1, h1 { font-size: 30px; }
+.h2 { font-size: 28px; }
+.lead { font-size: 14px; color: var(--ink); margin: 0 0 16px; }
+.eyebrow, .label { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--orange); margin: 0; }
+.small { font-size: 13px; } .muted { color: var(--muted); } .center { text-align: center; }
+.fineprint { text-align: center; font-size: 11px; color: var(--muted); margin: 10px 0 0; }
+
+/* Cards & forms */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 17px; }
+.form, .planner form { display: flex; flex-direction: column; }
+.label { display: block; margin: 0 0 6px; }
+.form .label:not(:first-child) { margin-top: 14px; }
+input, select, textarea {
+  width: 100%; font: inherit; font-size: 14px; color: var(--ink);
+  background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px;
+}
+textarea { resize: vertical; min-height: 88px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-visible, .star:focus-visible, .tab:focus-visible {
+  outline: 2px solid var(--orange); outline-offset: 2px;
+}
+.form .btn { margin-top: 18px; }
+
+/* Buttons */
+.btn { display: block; text-align: center; font: inherit; font-weight: 700; font-size: 15px; padding: 14px 16px; border-radius: 10px; border: 1.5px solid var(--ink); cursor: pointer; text-decoration: none; }
+.btn-primary { background: var(--orange); border-color: var(--orange); color: #fff; }
+.btn-outline { background: transparent; color: var(--ink); }
+.btn-dark { background: var(--ink); color: #fff; }
+.btn-sm { display: inline-block; font-size: 13px; font-weight: 600; padding: 7px 13px; }
+.btn-xs { align-self: flex-start; font-size: 13px; font-weight: 500; padding: 7px 17px; margin: 12px 0; background: #fff; border-color: var(--line); }
+
+/* Welcome */
+.welcome { display: flex; flex-direction: column; justify-content: space-between; min-height: calc(100vh - 100px); gap: 32px; }
+.welcome .eyebrow { margin-top: 12px; }
+.perks { margin-top: 8px; }
+.perks hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.check { margin: 6px 0 0; font-size: 13px; }
+.check::before { content: "✓"; margin-right: 6px; }
+.actions { display: flex; flex-direction: column; gap: 10px; }
+
+/* Login */
+.alt { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+
+/* Guest notice */
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #fde4d8; border: 1px solid #f7c9b4; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; }
+.notice p { margin: 0; font-size: 13px; }
+
+/* Planner */
+.mapcard { border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: 14px; background: #fff; }
+.map { background: var(--map); border-radius: 10px; overflow: hidden; }
+.map svg { display: block; width: 100%; height: auto; }
+.route { fill: none; stroke: var(--orange); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.route-alt { fill: none; stroke: #b9b2a0; stroke-width: 1.5; stroke-dasharray: 3 4; }
+.pt-start { fill: var(--green); } .pt-end { fill: var(--ink); }
+.pt-mid { fill: #fff; stroke: var(--green); stroke-width: 3; }
+.lbl { font: 500 11px "Inter", sans-serif; fill: var(--ink); } .lbl.strong { font-weight: 700; }
+.caption { font-size: 11px; color: var(--muted); margin: 10px 0 0; }
+.empty { font-size: 13px; color: var(--muted); margin: 16px 0 0; }
+
+.results { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.route-card { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 15px; }
+.route-card.best { border-color: var(--green); }
+.tags-row { display: flex; justify-content: space-between; align-items: flex-start; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 10.5px; font-weight: 600; color: #fff; padding: 3px 9px; border-radius: 99px; }
+.tag-green { background: var(--green); } .tag-orange { background: var(--orange); }
+.stats { display: flex; gap: 28px; margin: 10px 0; }
+.stats strong { display: block; font-size: 18px; font-weight: 800; }
+.stats span { font-size: 11px; color: var(--muted); }
+.steps { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); }
+
+.star { background: none; border: 0; cursor: pointer; font-size: 22px; line-height: 1; color: var(--orange); padding: 0 2px; }
+
+/* Saved */
+.saved-item { display: flex; justify-content: space-between; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 14px 15px; }
+.saved-item strong { display: block; font-size: 13.5px; }
+.saved-item span { font-size: 11.5px; color: var(--muted); }
+.saved-item + .saved-item { margin-top: 8px; }
+
+/* Flash */
+.flash { border-radius: 10px; padding: 11px 14px; font-size: 13px; margin: 12px 0; }
+.flash-error { background: #fde1df; border: 1px solid #f5b5b0; }
+.flash-success { background: #dcf1e6; border: 1px solid #a8d9bf; }
+.flash-info { background: #fde4d8; border: 1px solid #f7c9b4; }
+
+/* ---------- Additions for the static / map version ---------- */
+.app.wide { max-width: 760px; }
+button.btn { width: 100%; }
+button.btn-sm, button.btn-xs { width: auto; }
+.leaflet-map { height: 320px; border-radius: 10px; z-index: 0; background: var(--map); }
+.leaflet-map.tall { height: 380px; }
+.leaflet-tooltip.stop-tip { font: 600 11px "Inter", sans-serif; padding: 2px 6px; }
+.route-card { cursor: pointer; }
+.route-card.sel { outline: 2px solid var(--orange); outline-offset: 1px; }
+.hint { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+.notice-warn { background: #fff3cd; border-color: #f0dc8a; }
+.spacer { height: 8px; }
+
+/* Admin */
+.subtabs { display: flex; gap: 6px; margin: 14px 0; flex-wrap: wrap; }
+.row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.row-top { align-items: flex-start; }
+.btn-danger { background: #fff; border-color: #d64545; color: #b32d2d; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.item { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 15px; }
+.item strong { font-size: 14px; }
+.item p { margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.badge { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--ink); color: #fff; }
+.badge.new { background: var(--orange); } .badge.resolved { background: var(--green); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stop-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.stop-row .num { font-size: 12px; font-weight: 700; width: 20px; text-align: center; color: var(--muted); }
+.stop-row input { padding: 9px 11px; }
+.stop-row button { flex: none; width: 34px; height: 34px; border: 1px solid var(--line); background: #fff; border-radius: 8px; cursor: pointer; font: inherit; }
+.stop-row button:disabled { opacity: .35; cursor: default; }
+.form .grid2 .label { margin-top: 14px; }
+
+  </style>
 </head>
 <body>
   <div class="app" id="app"><p class="empty" style="padding:24px">Loading…</p></div>
@@ -16,8 +164,786 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>
-  <script src="js/seed.js"></script>
-  <script src="js/finder.js"></script>
-  <script src="js/app.js"></script>
+  <script>
+// Sample routes. Used as a fallback until Supabase is connected (same data as supabase.sql).
+window.SEED_ROUTES = [
+ {
+  "id": "seed-1",
+  "code": "",
+  "name": "Colon – IT Park (Modern PUV)",
+  "mode": "Modern PUV",
+  "fare": 19,
+  "minutes": 29,
+  "stops": [
+   {
+    "name": "Colon",
+    "lat": 10.2957,
+    "lng": 123.9007
+   },
+   {
+    "name": "Fuente Osmeña",
+    "lat": 10.311,
+    "lng": 123.8913
+   },
+   {
+    "name": "Ayala Center Cebu",
+    "lat": 10.3181,
+    "lng": 123.9054
+   },
+   {
+    "name": "IT Park",
+    "lat": 10.3277,
+    "lng": 123.906
+   }
+  ]
+ },
+ {
+  "id": "seed-2",
+  "code": "",
+  "name": "Colon – USC Talamban (Jeepney)",
+  "mode": "Traditional jeepney",
+  "fare": 14,
+  "minutes": 27,
+  "stops": [
+   {
+    "name": "Colon",
+    "lat": 10.2957,
+    "lng": 123.9007
+   },
+   {
+    "name": "Fuente Osmeña",
+    "lat": 10.311,
+    "lng": 123.8913
+   },
+   {
+    "name": "USC Talamban",
+    "lat": 10.353,
+    "lng": 123.9117
+   }
+  ]
+ },
+ {
+  "id": "seed-3",
+  "code": "",
+  "name": "USC Talamban – IT Park (Jeepney)",
+  "mode": "Traditional jeepney",
+  "fare": 14,
+  "minutes": 20,
+  "stops": [
+   {
+    "name": "USC Talamban",
+    "lat": 10.353,
+    "lng": 123.9117
+   },
+   {
+    "name": "IT Park",
+    "lat": 10.3277,
+    "lng": 123.906
+   }
+  ]
+ },
+ {
+  "id": "seed-4",
+  "code": "",
+  "name": "Carbon Market – SM City Cebu (Modern PUV)",
+  "mode": "Modern PUV",
+  "fare": 21,
+  "minutes": 41,
+  "stops": [
+   {
+    "name": "Carbon Market",
+    "lat": 10.2925,
+    "lng": 123.8997
+   },
+   {
+    "name": "SM City Cebu",
+    "lat": 10.3114,
+    "lng": 123.918
+   }
+  ]
+ },
+ {
+  "id": "seed-5",
+  "code": "",
+  "name": "Colon – Ayala Center Cebu (Jeepney)",
+  "mode": "Traditional jeepney",
+  "fare": 15,
+  "minutes": 24,
+  "stops": [
+   {
+    "name": "Colon",
+    "lat": 10.2957,
+    "lng": 123.9007
+   },
+   {
+    "name": "Ayala Center Cebu",
+    "lat": 10.3181,
+    "lng": 123.9054
+   }
+  ]
+ }
+];
+
+// Route finder: direct routes and routes with one transfer. Works in the browser and in Node (for tests).
+(function (root) {
+  const norm = (s) => String(s || '').trim().toLowerCase();
+  const idx = (route, name) => route.stops.findIndex((s) => norm(s.name) === norm(name));
+
+  function makeLeg(route, a, b) {
+    const n = route.stops.length;
+    const frac = n > 1 ? Math.abs(a - b) / (n - 1) : 1;
+    const slice = route.stops.slice(Math.min(a, b), Math.max(a, b) + 1);
+    return {
+      route,
+      from: route.stops[a],
+      to: route.stops[b],
+      minutes: Math.max(1, Math.round(route.minutes * frac)),
+      fare: Number(route.fare),
+      stops: a <= b ? slice : slice.reverse(),
+    };
+  }
+
+  function finish(legs) {
+    const modes = [];
+    legs.forEach((l) => { if (!modes.includes(l.route.mode)) modes.push(l.route.mode); });
+    const steps = [];
+    legs.forEach((l, i) => {
+      steps.push(`Ride the ${l.route.mode}${l.route.code ? ' (' + l.route.code + ')' : ''} from ${l.from.name} to ${l.to.name}`);
+      if (i < legs.length - 1) steps.push(`Transfer at ${l.to.name}`);
+    });
+    steps.push(`Get off at ${legs[legs.length - 1].to.name}`);
+    return {
+      legs,
+      modes,
+      fare: legs.reduce((t, l) => t + l.fare, 0),
+      minutes: legs.reduce((t, l) => t + l.minutes, 0),
+      transfers: legs.length - 1,
+      steps,
+      key: legs[0].from.name + '|' + legs[legs.length - 1].to.name + '|' + legs.map((l) => l.route.id).join('+'),
+      label: legs[0].from.name + ' \u2192 ' + legs[legs.length - 1].to.name,
+    };
+  }
+
+  function findOptions(routes, origin, dest) {
+    if (!norm(origin) || !norm(dest) || norm(origin) === norm(dest)) return [];
+    const direct = [];
+    routes.forEach((r) => {
+      const i = idx(r, origin), j = idx(r, dest);
+      if (i >= 0 && j >= 0 && i !== j) direct.push(finish([makeLeg(r, i, j)]));
+    });
+
+    // One transfer: ride A from origin, change at a shared stop, ride B to destination.
+    // Skip routes that already cover both places by themselves.
+    const transfers = [];
+    routes.forEach((A) => {
+      const i = idx(A, origin);
+      if (i < 0 || idx(A, dest) >= 0) return;
+      routes.forEach((B) => {
+        if (B === A) return;
+        const j = idx(B, dest);
+        if (j < 0 || idx(B, origin) >= 0) return;
+        let best = null;
+        A.stops.forEach((s, k) => {
+          const t = idx(B, s.name);
+          if (k === i || t < 0 || t === j) return;
+          const opt = finish([makeLeg(A, i, k), makeLeg(B, t, j)]);
+          if (!best || opt.minutes < best.minutes) best = opt;
+        });
+        if (best) transfers.push(best);
+      });
+    });
+
+    direct.sort((a, b) => a.minutes - b.minutes);
+    transfers.sort((a, b) => a.minutes - b.minutes);
+    const out = direct.concat(transfers.slice(0, 2));
+    out.sort((a, b) => a.minutes - b.minutes);
+    out.forEach((o, n) => {
+      o.tags = [];
+      if (n === 0) o.tags.push('Fastest');
+      o.modes.forEach((m) => o.tags.push(m));
+      if (o.transfers) o.tags.push(o.transfers + ' transfer');
+      o.summary = o.modes.join(' + ');
+    });
+    return out;
+  }
+
+  function allStops(routes) {
+    const seen = new Map();
+    routes.forEach((r) => r.stops.forEach((s) => { if (!seen.has(norm(s.name))) seen.set(norm(s.name), s); }));
+    return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  const api = { findOptions, allStops, norm };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Finder = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* CebuCommute - static single-page app (runs on GitHub Pages).
+   Backend: Supabase (accounts + database). Map: Leaflet + OpenStreetMap. */
+(function () {
+  'use strict';
+
+  // ---------- Setup ----------
+  const cfg = window.CEBUCOMMUTE_CONFIG || {};
+  const configured = !!cfg.SUPABASE_URL && !!cfg.SUPABASE_ANON_KEY &&
+    !/YOUR_/.test(cfg.SUPABASE_URL + cfg.SUPABASE_ANON_KEY);
+  const sb = configured && window.supabase
+    ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })
+    : null;
+
+  const REPORT_KINDS = ['Route changed', 'Stop moved', 'Fare changed', 'Route no longer runs', 'Other'];
+  const MODES = ['Modern PUV', 'Traditional jeepney', 'Bus'];
+  const CEBU = [10.3157, 123.8854];
+
+  const S = {
+    user: null, adminToken: null, authReady: true,
+    routes: window.SEED_ROUTES || [], usingSeed: true,
+    saved: [], reports: [],
+    from: 'Colon', to: 'IT Park', options: [], searched: false, sel: 0,
+    adminTab: 'routes', editing: null,
+    flash: null,
+  };
+
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const go = (path) => { location.hash = '#/' + path; };
+  const setFlash = (msg, kind) => { S.flash = { msg, kind: kind || 'info' }; };
+  const isAdmin = () => !!S.adminToken;
+  const fmtDate = (d) => new Date(d).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
+
+  let currentMaps = [];
+  function destroyMaps() { currentMaps.forEach((m) => m.remove()); currentMaps = []; }
+  function makeMap(id) {
+    const map = L.map(id, { zoomControl: true }).setView(CEBU, 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+    currentMaps.push(map);
+    return map;
+  }
+
+  // ---------- Data ----------
+  // Everything goes through Supabase functions. Nothing is saved in the browser:
+  // you stay logged in only until you refresh or close the page.
+  async function call(name, args) {
+    const { data, error } = await sb.rpc(name, args || {});
+    if (error) {
+      if (/log in again/i.test(error.message)) { S.user = null; S.saved = []; }
+      if (/admin session expired/i.test(error.message)) { S.adminToken = null; S.reports = []; }
+    }
+    return { data, error };
+  }
+  async function loadRoutes() {
+    if (!sb) return;
+    const { data, error } = await sb.from('routes').select('*').order('name');
+    if (error) { console.error(error); return; }
+    S.routes = data; S.usingSeed = false;
+  }
+  async function loadSaved() {
+    const { data } = await call('app_saved_list', { p_token: S.user.token });
+    S.saved = data || [];
+  }
+  async function loadReports() {
+    const { data, error } = await call('admin_reports', { p_admin: S.adminToken });
+    if (error) { setFlash(error.message, 'error'); return; }
+    S.reports = data || [];
+  }
+
+  // ---------- Layout ----------
+  function shell(route, content) {
+    const noNav = ['welcome', 'login', 'register', 'owner'].includes(route);
+    const action = route === 'welcome' ? '' :
+      route === 'login' || route === 'register' || route === 'owner'
+        ? `<a class="back" href="#/${route === 'register' ? 'login' : ''}">&larr; Back</a>`
+        : (S.user || S.adminToken)
+          ? '<button class="btn btn-outline btn-sm" id="logout">Log out</button>'
+          : '<a class="btn btn-outline btn-sm" href="#/login">Log in</a>';
+    const tab = (r, label) => `<a class="tab ${route === r ? 'active' : ''}" href="#/${r}">${label}</a>`;
+    const nav = noNav ? '' : `<nav class="tabs" aria-label="Main">
+        ${tab('plan', 'Plan a trip')}
+        ${S.user ? tab('saved', 'Saved routes') + tab('report', 'Report a change') : ''}
+        ${isAdmin() ? tab('admin', 'Admin') : ''}
+      </nav>`;
+    const flash = S.flash ? `<div class="flash flash-${esc(S.flash.kind)}" role="status">${esc(S.flash.msg)}</div>` : '';
+    S.flash = null;
+    return `<header class="header">
+        <div class="logo-row"><a class="logo" href="#/">Cebu<span>Commute</span></a>${action}</div>${nav}
+      </header>
+      <main class="content">${flash}${content}</main>`;
+  }
+
+  // ---------- Views ----------
+  function viewWelcome() {
+    return { html: `<div class="welcome"><div>
+      <p class="eyebrow">Welcome</p>
+      <h1>Commute Cebu, one clear route at a time.</h1>
+      <p class="lead">Search routes right away. Logging in is optional. You only need it to save routes or report a change.</p>
+      <section class="card perks">
+        <p class="label">Without login</p><p class="check">Plan a trip and search routes on the Cebu map</p><hr>
+        <p class="label">With login</p><p class="check">Everything above</p>
+        <p class="check">Save your favorite routes</p><p class="check">Report a route change</p>
+      </section></div>
+      <div class="actions">
+        <a class="btn btn-primary" href="#/login">Login (optional)</a>
+        <a class="btn btn-outline" href="#/plan">Go to dashboard</a>
+      </div></div>` };
+  }
+
+  function notConfiguredNotice() {
+    return sb ? '' : `<div class="notice notice-warn"><p>Accounts are not connected yet. Planning works with sample routes. See README.md to connect Supabase.</p></div>`;
+  }
+
+  function viewLogin() {
+    return {
+      html: `<h1 class="h2">Log in</h1>
+      <p class="lead">Use your username and password. No email needed. You can skip this and still plan a trip.</p>
+      ${notConfiguredNotice()}
+      <form class="card form" id="auth-form">
+        <label class="label" for="username">Username</label>
+        <input id="username" placeholder="your username" autocomplete="username" maxlength="20" required>
+        <label class="label" for="password">Password</label>
+        <input id="password" type="password" placeholder="••••••" autocomplete="current-password" required>
+        <button class="btn btn-primary" type="submit">Log in</button>
+      </form>
+      <p class="hint">You stay logged in until you refresh or close this page.</p>
+      <div class="alt"><a class="btn btn-outline" href="#/plan">Continue without logging in</a>
+        <p class="center small">No account yet? <a href="#/register"><strong>Create one</strong></a></p></div>`,
+      mount() {
+        $('#auth-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!sb) { setFlash('Accounts are not connected yet. See the setup steps.', 'error'); return render(); }
+          const { data, error } = await call('app_login', { p_username: $('#username').value, p_password: $('#password').value });
+          if (error) { setFlash(error.message, 'error'); return render(); }
+          S.user = data; await loadSaved(); go('plan');
+        });
+      },
+    };
+  }
+
+  function viewRegister() {
+    return {
+      html: `<h1 class="h2">Create account</h1>
+      <p class="lead">Pick any username and password. No email needed. Remember your password: there is no reset.</p>
+      ${notConfiguredNotice()}
+      <form class="card form" id="auth-form">
+        <label class="label" for="username">Username</label>
+        <input id="username" placeholder="3-20 letters, numbers, _ . -" autocomplete="username" minlength="3" maxlength="20" required>
+        <label class="label" for="password">Password</label>
+        <input id="password" type="password" placeholder="At least 6 characters" minlength="6" autocomplete="new-password" required>
+        <button class="btn btn-primary" type="submit">Create account</button>
+      </form>
+      <div class="alt"><a class="btn btn-outline" href="#/plan">Continue without logging in</a></div>`,
+      mount() {
+        $('#auth-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!sb) { setFlash('Accounts are not connected yet. See the setup steps.', 'error'); return render(); }
+          const { data, error } = await call('app_register', { p_username: $('#username').value, p_password: $('#password').value });
+          if (error) { setFlash(error.message, 'error'); return render(); }
+          S.user = data; S.saved = []; go('plan');
+        });
+      },
+    };
+  }
+
+  function viewOwner() {
+    return {
+      html: `<h1 class="h2">Owner access</h1>
+      <p class="lead">Enter your GitHub key to unlock the admin panel.</p>
+      ${notConfiguredNotice()}
+      <form class="card form" id="owner-form">
+        <label class="label" for="gh-key">GitHub key</label>
+        <input id="gh-key" type="password" placeholder="github_pat_..." autocomplete="off" spellcheck="false" required>
+        <button class="btn btn-primary" type="submit">Unlock admin</button>
+      </form>
+      <p class="hint">Only the owner of this repository gets in. The key is checked with GitHub and is not stored. Admin access ends when you refresh or close the page.</p>`,
+      mount() {
+        $('#owner-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!sb) { setFlash('Accounts are not connected yet. See the setup steps.', 'error'); return render(); }
+          const { data, error } = await call('admin_login', { p_key: $('#gh-key').value });
+          if (error) { setFlash(error.message, 'error'); return render(); }
+          S.adminToken = data; S.adminTab = 'routes'; setFlash('Admin unlocked.', 'success'); go('admin');
+        });
+      },
+    };
+  }
+
+  // ----- Plan a trip -----
+  let drawToken = 0;
+  const roadCache = {};
+  async function roadPath(stops) {
+    const coords = stops.map((s) => s.lng + ',' + s.lat).join(';');
+    if (roadCache[coords]) return roadCache[coords];
+    try {
+      const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + coords + '?overview=full&geometries=geojson');
+      const j = await r.json();
+      if (j.code === 'Ok' && j.routes && j.routes[0]) {
+        roadCache[coords] = j.routes[0].geometry.coordinates.map((c) => [c[1], c[0]]);
+        return roadCache[coords];
+      }
+    } catch (e) { /* fall back to straight lines */ }
+    return null;
+  }
+
+  function dot(ll, style, tip) {
+    const m = L.circleMarker(ll, Object.assign({ weight: 3 }, style));
+    if (tip) m.bindTooltip(tip, { className: 'stop-tip', direction: 'top' });
+    return m;
+  }
+
+  function resultCard(o, i) {
+    const isSaved = S.saved.some((s) => s.route_key === o.key);
+    const star = S.user
+      ? `<button class="star" data-star="${i}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Remove from saved routes' : 'Save route'}">${isSaved ? '★' : '☆'}</button>` : '';
+    const tags = o.tags.map((t) => `<span class="tag ${t === 'Fastest' || t === 'Modern PUV' ? 'tag-green' : 'tag-orange'}">${esc(t)}</span>`).join('');
+    return `<article class="route-card ${i === 0 ? 'best' : ''} ${i === S.sel ? 'sel' : ''}" data-card="${i}">
+      <div class="tags-row"><div class="tags">${tags}</div>${star}</div>
+      <div class="stats"><div><strong>₱${esc(o.fare)}</strong><span>est. fare</span></div>
+        <div><strong>${esc(o.minutes)} min</strong><span>est. time</span></div></div>
+      <ol class="steps">${o.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></article>`;
+  }
+
+  function viewPlan() {
+    const stops = Finder.allStops(S.routes);
+    return {
+      html: `<h1 class="h1">The route exists.<br>Now the guidance does too.</h1>
+      <p class="lead">Enter where you’re starting and where you’re going, or tap stops on the map.</p>
+      ${S.user ? '' : `<div class="notice"><p>You’re browsing as a guest. Log in to save routes and report route changes.</p><a class="btn btn-dark btn-sm" href="#/login">Log in</a></div>`}
+      ${S.usingSeed && sb ? '<div class="notice notice-warn"><p>Could not load routes from the database. Showing sample routes.</p></div>' : ''}
+      ${notConfiguredNotice()}
+      <section class="card planner">
+        <form id="trip-form">
+          <label class="label" for="from">From</label>
+          <input id="from" value="${esc(S.from)}" list="places" autocomplete="off" required>
+          <button type="button" class="btn btn-outline btn-xs" id="swap">&#8645; Swap</button>
+          <label class="label" for="to">To</label>
+          <input id="to" value="${esc(S.to)}" list="places" autocomplete="off" required>
+          <datalist id="places">${stops.map((s) => `<option value="${esc(s.name)}">`).join('')}</datalist>
+          <button class="btn btn-primary" type="submit">Find routes</button>
+        </form>
+        <div class="mapcard">
+          <div id="map" class="leaflet-map"></div>
+          <p class="hint">Tap a stop on the map to fill in From, then To. Orange line = your ride. Map data © OpenStreetMap contributors.</p>
+        </div>
+        <p class="empty" id="empty" hidden></p>
+        <div class="results" id="results"></div>
+      </section>`,
+      mount() {
+        const map = makeMap('map');
+        const stopLayer = L.layerGroup().addTo(map);
+        const optLayer = L.layerGroup().addTo(map);
+        const fromEl = $('#from'), toEl = $('#to');
+        const allPts = [];
+
+        stops.forEach((s) => {
+          allPts.push([s.lat, s.lng]);
+          dot([s.lat, s.lng], { radius: 6, color: '#5d6675', fillColor: '#fff', fillOpacity: 1 }, s.name)
+            .on('click', () => {
+              if (!fromEl.value.trim()) fromEl.value = s.name;
+              else if (!toEl.value.trim()) toEl.value = s.name;
+              else { fromEl.value = s.name; toEl.value = ''; }
+              if (fromEl.value.trim() && toEl.value.trim()) runSearch();
+            }).addTo(stopLayer);
+        });
+        if (allPts.length) map.fitBounds(allPts, { padding: [30, 30] });
+
+        function draw(opt) {
+          const token = ++drawToken;
+          optLayer.clearLayers();
+          const colors = ['#f26b3a', '#0f1b2d'];
+          const bounds = [];
+          opt.legs.forEach((leg, i) => {
+            const pts = leg.stops.map((s) => [s.lat, s.lng]);
+            bounds.push.apply(bounds, pts);
+            const line = L.polyline(pts, { color: colors[i % 2], weight: 3, opacity: 0.6, dashArray: '4 6' }).addTo(optLayer);
+            roadPath(leg.stops).then((p) => {
+              if (!p || token !== drawToken) return;
+              optLayer.removeLayer(line);
+              L.polyline(p, { color: colors[i % 2], weight: 5, opacity: 0.9, lineCap: 'round' }).addTo(optLayer);
+            });
+          });
+          const first = opt.legs[0].from, last = opt.legs[opt.legs.length - 1].to;
+          opt.legs.slice(0, -1).forEach((l) => dot([l.to.lat, l.to.lng], { radius: 7, color: '#1f8a5f', fillColor: '#fff', fillOpacity: 1 }, 'Transfer: ' + l.to.name).addTo(optLayer));
+          dot([first.lat, first.lng], { radius: 9, color: '#1f8a5f', fillColor: '#1f8a5f', fillOpacity: 1 }, first.name).addTo(optLayer);
+          dot([last.lat, last.lng], { radius: 8, color: '#0f1b2d', fillColor: '#0f1b2d', fillOpacity: 1 }, last.name).addTo(optLayer);
+          map.fitBounds(bounds, { padding: [30, 30] });
+        }
+
+        function renderResults() {
+          $('#results').innerHTML = S.options.map(resultCard).join('');
+          const empty = $('#empty');
+          if (S.searched && !S.options.length) {
+            empty.hidden = false;
+            empty.innerHTML = `No route for <strong>${esc(S.from)}</strong> to <strong>${esc(S.to)}</strong> yet. Pick stops from the suggestions or tap them on the map.`;
+          } else empty.hidden = true;
+        }
+
+        function select(i) {
+          S.sel = i;
+          document.querySelectorAll('.route-card').forEach((c) => c.classList.toggle('sel', Number(c.dataset.card) === i));
+          if (S.options[i]) draw(S.options[i]);
+        }
+
+        function runSearch() {
+          S.from = fromEl.value.trim(); S.to = toEl.value.trim();
+          S.options = Finder.findOptions(S.routes, S.from, S.to);
+          S.searched = true; S.sel = 0;
+          renderResults();
+          if (S.options.length) select(0);
+          else { optLayer.clearLayers(); if (allPts.length) map.fitBounds(allPts, { padding: [30, 30] }); }
+        }
+
+        $('#trip-form').addEventListener('submit', (e) => { e.preventDefault(); runSearch(); });
+        $('#swap').addEventListener('click', () => { const t = fromEl.value; fromEl.value = toEl.value; toEl.value = t; });
+
+        $('#results').addEventListener('click', async (e) => {
+          const star = e.target.closest('[data-star]');
+          if (star) {
+            e.stopPropagation();
+            const o = S.options[Number(star.dataset.star)];
+            const existing = S.saved.find((s) => s.route_key === o.key);
+            if (existing) await call('app_saved_remove', { p_token: S.user.token, p_id: existing.id });
+            else await call('app_saved_add', { p_token: S.user.token, p_key: o.key, p_label: o.label, p_detail: `${o.summary} · ₱${o.fare} · ${o.minutes} min` });
+            await loadSaved();
+            renderResults();
+            return;
+          }
+          const card = e.target.closest('[data-card]');
+          if (card) select(Number(card.dataset.card));
+        });
+
+        // Run the starting search so the page opens with a result.
+        runSearch();
+      },
+    };
+  }
+
+  // ----- Saved routes -----
+  function viewSaved() {
+    const items = S.saved.map((r) => `<div class="saved-item">
+        <a href="#/plan" data-open="${esc(r.route_key)}" style="text-decoration:none"><strong>${esc(r.label)}</strong><span>${esc(r.detail)}</span></a>
+        <button class="star on" data-remove="${esc(r.id)}" aria-label="Remove ${esc(r.label)} from saved routes">★</button></div>`).join('');
+    return {
+      html: `<h1 class="h2">Saved routes</h1><p class="lead">Your favorite trips, one tap away.</p>
+      <section class="card saved-list">${items || '<p class="empty">No saved routes yet. Tap the star on a route in <a href="#/plan"><strong>Plan a trip</strong></a> to keep it here.</p>'}</section>`,
+      mount() {
+        $('.saved-list').addEventListener('click', async (e) => {
+          const rm = e.target.closest('[data-remove]');
+          if (rm) { await call('app_saved_remove', { p_token: S.user.token, p_id: rm.dataset.remove }); await loadSaved(); return render(); }
+          const open = e.target.closest('[data-open]');
+          if (open) { const p = open.dataset.open.split('|'); S.from = p[0]; S.to = p[1]; }
+        });
+      },
+    };
+  }
+
+  // ----- Report a change -----
+  function viewReport() {
+    return {
+      html: `<h1 class="h2">Report a change</h1><p class="lead">Help keep route information current.</p>
+      <form class="card form" id="report-form">
+        <label class="label" for="area">Route or area</label>
+        <input id="area" placeholder="e.g. Colon to IT Park" maxlength="200" required>
+        <label class="label" for="kind">What changed?</label>
+        <select id="kind" required>${REPORT_KINDS.map((k) => `<option>${esc(k)}</option>`).join('')}</select>
+        <label class="label" for="details">Details</label>
+        <textarea id="details" rows="4" maxlength="2000" placeholder="Describe what you noticed"></textarea>
+        <button class="btn btn-primary" type="submit">Submit report</button>
+      </form>`,
+      mount() {
+        $('#report-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const area = $('#area').value.trim();
+          if (!area) { setFlash('Add the route or area and choose what changed.', 'error'); return render(); }
+          const { error } = await call('app_report_add', { p_token: S.user.token, p_area: area, p_kind: $('#kind').value, p_details: $('#details').value.trim() });
+          setFlash(error ? 'Could not send the report: ' + error.message : 'Report submitted. Thank you for keeping routes current.', error ? 'error' : 'success');
+          render();
+        });
+      },
+    };
+  }
+
+  // ----- Admin -----
+  function viewAdmin() {
+    const sub = (id, label) => `<button class="tab ${S.adminTab === id ? 'active' : ''}" data-tab="${id}" style="border:0;cursor:pointer;font-family:inherit;background:${S.adminTab === id ? '' : 'transparent'}">${label}</button>`;
+    const tabs = `<div class="subtabs">${sub('routes', 'Routes')}${sub('reports', 'Reports' + (S.reports.filter((r) => r.status === 'new').length ? ' (' + S.reports.filter((r) => r.status === 'new').length + ')' : ''))}</div>`;
+    if (S.adminTab === 'edit') return viewRouteEditor();
+
+    let body;
+    if (S.adminTab === 'reports') {
+      body = S.reports.length ? `<div class="list">${S.reports.map((r) => `<div class="item">
+        <div class="row row-top"><strong>${esc(r.area)}</strong><span class="badge ${esc(r.status)}">${esc(r.status)}</span></div>
+        <p><strong>${esc(r.kind)}</strong></p>
+        ${r.details ? `<p>${esc(r.details)}</p>` : ''}
+        <p class="muted small">${esc(r.username || 'deleted user')} · ${esc(fmtDate(r.created_at))}</p>
+        <div class="btn-row">
+          <button class="btn btn-outline btn-sm" data-toggle="${esc(r.id)}">${r.status === 'new' ? 'Mark resolved' : 'Reopen'}</button>
+          <button class="btn btn-danger btn-sm" data-del-report="${esc(r.id)}">Delete</button></div></div>`).join('')}</div>`
+        : '<p class="empty">No reports yet.</p>';
+    } else {
+      body = `<button class="btn btn-primary btn-sm" id="add-route">+ Add route</button>
+        <div class="list">${S.routes.map((r) => `<div class="item">
+          <div class="row row-top"><div><strong>${esc(r.name)}</strong>
+          <p class="muted small">${esc(r.mode)} · ₱${esc(r.fare)} · ${esc(r.minutes)} min · ${r.stops.length} stops</p>
+          <p class="muted small">${esc(r.stops.map((s) => s.name).join(' → '))}</p></div></div>
+          <div class="btn-row"><button class="btn btn-outline btn-sm" data-edit="${esc(r.id)}">Edit</button>
+          <button class="btn btn-danger btn-sm" data-del-route="${esc(r.id)}">Delete</button></div></div>`).join('') || '<p class="empty">No routes yet.</p>'}</div>`;
+    }
+    return {
+      html: `<h1 class="h2">Admin</h1><p class="lead">Manage routes and read user reports.</p>${tabs}${body}`,
+      async mount() {
+        document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', async () => {
+          S.adminTab = b.dataset.tab; if (S.adminTab === 'reports') await loadReports(); render();
+        }));
+        const add = $('#add-route');
+        if (add) add.addEventListener('click', () => {
+          S.editing = { code: '', name: '', mode: MODES[0], fare: 13, minutes: 20, stops: [] }; S.adminTab = 'edit'; render();
+        });
+        const view = $('.content');
+        view.addEventListener('click', async (e) => {
+          const t = e.target.closest('button'); if (!t) return;
+          if (t.dataset.edit) {
+            const r = S.routes.find((x) => x.id === t.dataset.edit);
+            S.editing = JSON.parse(JSON.stringify(r)); S.adminTab = 'edit'; render();
+          } else if (t.dataset.delRoute) {
+            if (!confirm('Delete this route? This cannot be undone.')) return;
+            const { error } = await call('admin_route_delete', { p_admin: S.adminToken, p_id: t.dataset.delRoute });
+            setFlash(error ? error.message : 'Route deleted.', error ? 'error' : 'success');
+            await loadRoutes(); render();
+          } else if (t.dataset.toggle) {
+            const r = S.reports.find((x) => x.id === t.dataset.toggle);
+            await call('admin_report_status', { p_admin: S.adminToken, p_id: r.id, p_status: r.status === 'new' ? 'resolved' : 'new' });
+            await loadReports(); render();
+          } else if (t.dataset.delReport) {
+            if (!confirm('Delete this report?')) return;
+            await call('admin_report_delete', { p_admin: S.adminToken, p_id: t.dataset.delReport });
+            await loadReports(); render();
+          }
+        });
+      },
+    };
+  }
+
+  function viewRouteEditor() {
+    const r = S.editing;
+    return {
+      html: `<h1 class="h2">${r.id ? 'Edit route' : 'Add route'}</h1>
+      <p class="lead">Click the map to add stops in the order the vehicle passes them.</p>
+      <form class="card form" id="route-form">
+        <label class="label" for="r-name">Route name</label>
+        <input id="r-name" value="${esc(r.name)}" maxlength="120" placeholder="e.g. Colon – IT Park (Modern PUV)" required>
+        <label class="label" for="r-code">Route code (optional)</label>
+        <input id="r-code" value="${esc(r.code)}" maxlength="20" placeholder="e.g. 04L">
+        <div class="grid2">
+          <div><label class="label" for="r-mode">Vehicle</label>
+            <select id="r-mode">${MODES.map((m) => `<option ${m === r.mode ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
+          <div><label class="label" for="r-fare">Fare (₱)</label><input id="r-fare" type="number" min="0" step="0.5" value="${esc(r.fare)}" required></div>
+        </div>
+        <label class="label" for="r-min">Whole-route time (minutes)</label>
+        <input id="r-min" type="number" min="1" step="1" value="${esc(r.minutes)}" required>
+        <label class="label">Stops</label>
+        <div id="edit-map" class="leaflet-map tall"></div>
+        <div id="stop-list"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" type="submit">Save route</button>
+          <button class="btn btn-outline btn-sm" type="button" id="cancel-edit">Cancel</button></div>
+      </form>`,
+      mount() {
+        const stops = r.stops.map((s) => Object.assign({}, s));
+        const map = makeMap('edit-map');
+        const layer = L.layerGroup().addTo(map);
+
+        function draw() {
+          layer.clearLayers();
+          const pts = stops.map((s) => [s.lat, s.lng]);
+          if (pts.length > 1) L.polyline(pts, { color: '#f26b3a', weight: 4 }).addTo(layer);
+          stops.forEach((s, i) => dot([s.lat, s.lng], { radius: 7, color: '#0f1b2d', fillColor: i === 0 ? '#1f8a5f' : '#f26b3a', fillOpacity: 1 }, (i + 1) + '. ' + s.name).addTo(layer));
+        }
+        function renderList() {
+          $('#stop-list').innerHTML = stops.map((s, i) => `<div class="stop-row">
+            <span class="num">${i + 1}</span>
+            <input data-name="${i}" value="${esc(s.name)}" maxlength="80" aria-label="Stop ${i + 1} name">
+            <button type="button" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
+            <button type="button" data-down="${i}" ${i === stops.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
+            <button type="button" data-rm="${i}" aria-label="Remove stop">✕</button></div>`).join('')
+            || '<p class="hint">No stops yet. Click the map to add the first one.</p>';
+        }
+        if (stops.length) map.fitBounds(stops.map((s) => [s.lat, s.lng]), { padding: [30, 30] });
+        renderList(); draw();
+
+        map.on('click', (e) => {
+          stops.push({ name: 'Stop ' + (stops.length + 1), lat: +e.latlng.lat.toFixed(5), lng: +e.latlng.lng.toFixed(5) });
+          renderList(); draw();
+          const inputs = document.querySelectorAll('[data-name]');
+          if (inputs.length) { const last = inputs[inputs.length - 1]; last.focus(); last.select(); }
+        });
+        const list = $('#stop-list');
+        list.addEventListener('input', (e) => { if (e.target.dataset.name != null) { stops[+e.target.dataset.name].name = e.target.value; draw(); } });
+        list.addEventListener('click', (e) => {
+          const b = e.target.closest('button'); if (!b) return;
+          if (b.dataset.rm != null) stops.splice(+b.dataset.rm, 1);
+          else if (b.dataset.up != null) { const i = +b.dataset.up; [stops[i - 1], stops[i]] = [stops[i], stops[i - 1]]; }
+          else if (b.dataset.down != null) { const i = +b.dataset.down; [stops[i + 1], stops[i]] = [stops[i], stops[i + 1]]; }
+          renderList(); draw();
+        });
+        $('#cancel-edit').addEventListener('click', () => { S.adminTab = 'routes'; S.editing = null; render(); });
+
+        $('#route-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const payload = {
+            name: $('#r-name').value.trim(), code: $('#r-code').value.trim(), mode: $('#r-mode').value,
+            fare: Number($('#r-fare').value), minutes: parseInt($('#r-min').value, 10),
+            stops: stops.map((s) => ({ name: s.name.trim(), lat: s.lat, lng: s.lng })),
+          };
+          if (payload.stops.length < 2) return alert('Add at least 2 stops by clicking the map.');
+          if (payload.stops.some((s) => !s.name)) return alert('Every stop needs a name.');
+          if (!payload.name || !(payload.fare >= 0) || !(payload.minutes > 0)) return alert('Check the name, fare and time.');
+          const { error } = await call('admin_route_save', { p_admin: S.adminToken, p_id: r.id || null, p_name: payload.name, p_code: payload.code, p_mode: payload.mode, p_fare: payload.fare, p_minutes: payload.minutes, p_stops: payload.stops });
+          if (error) return alert('Could not save: ' + error.message);
+          setFlash('Route saved.', 'success');
+          S.adminTab = 'routes'; S.editing = null;
+          await loadRoutes(); render();
+        });
+      },
+    };
+  }
+
+  // ---------- Router ----------
+  const VIEWS = { owner: viewOwner, welcome: viewWelcome, login: viewLogin, register: viewRegister, plan: viewPlan, saved: viewSaved, report: viewReport, admin: viewAdmin };
+
+  async function render() {
+    const app = $('#app');
+    destroyMaps();
+    let route = location.hash.replace(/^#\/?/, '') || 'welcome';
+    if (!VIEWS[route]) route = 'welcome';
+
+    if (!S.authReady) { app.innerHTML = '<p class="empty" style="padding:24px">Loading…</p>'; return; }
+    if ((route === 'saved' || route === 'report') && !S.user) { setFlash('Log in to use this feature.', 'info'); return go('login'); }
+    if (route === 'owner' && isAdmin()) return go('admin');
+    if (route === 'admin' && !isAdmin()) { setFlash('Admins only.', 'error'); return go('plan'); }
+    if (route === 'admin' && S.adminTab === 'reports' && !S.reports.length) await loadReports();
+    if (route !== 'admin') { S.adminTab = 'routes'; S.editing = null; }
+
+    app.className = 'app' + (route === 'admin' ? ' wide' : '');
+    const v = VIEWS[route]();
+    app.innerHTML = shell(route, v.html);
+    const lo = $('#logout');
+    if (lo) lo.addEventListener('click', async () => {
+      if (S.user) await call('app_logout', { p_token: S.user.token });
+      S.user = null; S.adminToken = null; S.saved = []; S.reports = [];
+      go('');
+    });
+    if (v.mount) v.mount();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- Start ----------
+  window.addEventListener('hashchange', render);
+  (async function init() { await loadRoutes(); render(); })();
+})();
+
+  </script>
 </body>
 </html>
