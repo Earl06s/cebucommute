@@ -156,6 +156,18 @@ button.btn-sm, button.btn-xs { width: auto; }
 .stop-row button:disabled { opacity: .35; cursor: default; }
 .form .grid2 .label { margin-top: 14px; }
 
+
+/* ---------- v3 features ---------- */
+.hdr-act { display: flex; gap: 8px; align-items: center; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chip { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 500; color: var(--ink); cursor: pointer; width: auto; }
+.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.item.sel { outline: 2px solid var(--orange); outline-offset: 1px; }
+.item[data-rid] { cursor: pointer; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.row .muted { text-align: right; }
+.disc { font-size: 12px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -373,7 +385,17 @@ window.SEED_ROUTES = [
     return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  const api = { findOptions, allStops, norm };
+  function distM(aLat, aLng, bLat, bLng) {
+    const R = 6371000, rad = Math.PI / 180;
+    const dLat = (bLat - aLat) * rad, dLng = (bLng - aLng) * rad;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  function nearest(stops, lat, lng, n) {
+    return stops.map((s) => ({ stop: s, m: distM(lat, lng, s.lat, s.lng) })).sort((a, b) => a.m - b.m).slice(0, n);
+  }
+
+  const api = { findOptions, allStops, norm, nearest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Finder = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -400,7 +422,9 @@ window.SEED_ROUTES = [
     routes: window.SEED_ROUTES || [], usingSeed: true,
     saved: [], reports: [],
     from: 'Colon', to: 'IT Park', options: [], searched: false, sel: 0,
-    adminTab: 'routes', editing: null,
+    adminTab: 'stats', editing: null,
+    fareType: 'Regular', proposals: [], proposing: false, stats: null,
+    lang: new URLSearchParams(location.search).get('lang') === 'ceb' ? 'ceb' : 'en',
     flash: null,
   };
 
@@ -462,14 +486,14 @@ window.SEED_ROUTES = [
           : '<a class="btn btn-outline btn-sm" href="#/login">Log in</a>';
     const tab = (r, label) => `<a class="tab ${route === r ? 'active' : ''}" href="#/${r}">${label}</a>`;
     const nav = noNav ? '' : `<nav class="tabs" aria-label="Main">
-        ${tab('plan', 'Plan a trip')}
+        ${tab('plan', 'Plan a trip')}${tab('routes', 'Routes')}${tab('proposals', 'Proposals')}
         ${S.user ? tab('saved', 'Saved routes') + tab('report', 'Report a change') : ''}
         ${isAdmin() ? tab('admin', 'Admin') : ''}
       </nav>`;
     const flash = S.flash ? `<div class="flash flash-${esc(S.flash.kind)}" role="status">${esc(S.flash.msg)}</div>` : '';
     S.flash = null;
     return `<header class="header">
-        <div class="logo-row"><a class="logo" href="#/">Cebu<span>Commute</span></a>${action}</div>${nav}
+        <div class="logo-row"><a class="logo" href="#/">Cebu<span>Commute</span></a><div class="hdr-act"><button type="button" class="btn btn-outline btn-sm" id="lang">${S.lang === 'ceb' ? 'English' : 'Bisaya'}</button>${action}</div></div>${nav}
       </header>
       <main class="content">${flash}${content}</main>`;
   }
@@ -564,7 +588,7 @@ window.SEED_ROUTES = [
           if (!sb) { setFlash('Accounts are not connected yet. See the setup steps.', 'error'); return render(); }
           const { data, error } = await call('admin_login', { p_key: $('#gh-key').value });
           if (error) { setFlash(error.message, 'error'); return render(); }
-          S.adminToken = data; S.adminTab = 'routes'; setFlash('Admin unlocked.', 'success'); go('admin');
+          S.adminToken = data; S.adminTab = 'stats'; setFlash('Admin unlocked.', 'success'); go('admin');
         });
       },
     };
@@ -600,8 +624,9 @@ window.SEED_ROUTES = [
     const tags = o.tags.map((t) => `<span class="tag ${t === 'Fastest' || t === 'Modern PUV' ? 'tag-green' : 'tag-orange'}">${esc(t)}</span>`).join('');
     return `<article class="route-card ${i === 0 ? 'best' : ''} ${i === S.sel ? 'sel' : ''}" data-card="${i}">
       <div class="tags-row"><div class="tags">${tags}</div>${star}</div>
-      <div class="stats"><div><strong>₱${esc(o.fare)}</strong><span>est. fare</span></div>
+      <div class="stats"><div><strong>₱${esc(fmtFare(fareOf(o)))}</strong><span>est. fare</span></div>
         <div><strong>${esc(o.minutes)} min</strong><span>est. time</span></div></div>
+      ${S.fareType !== 'Regular' ? `<p class="disc"><s>₱${esc(fmtFare(o.fare))}</s> 20% discount</p>` : ''}
       <ol class="steps">${o.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></article>`;
   }
 
@@ -617,10 +642,16 @@ window.SEED_ROUTES = [
         <form id="trip-form">
           <label class="label" for="from">From</label>
           <input id="from" value="${esc(S.from)}" list="places" autocomplete="off" required>
-          <button type="button" class="btn btn-outline btn-xs" id="swap">&#8645; Swap</button>
+          <div class="btn-row" style="margin-top:8px">
+            <button type="button" class="btn btn-outline btn-xs" id="swap">&#8645; Swap</button>
+            <button type="button" class="btn btn-outline btn-xs" id="locate">&#9678; Use my location</button>
+          </div>
+          <div id="nearby"></div>
           <label class="label" for="to">To</label>
           <input id="to" value="${esc(S.to)}" list="places" autocomplete="off" required>
           <datalist id="places">${stops.map((s) => `<option value="${esc(s.name)}">`).join('')}</datalist>
+          <label class="label">Fare type</label>
+          <div class="chips" id="faretype">${['Regular', 'Student', 'Senior', 'PWD'].map((f) => `<button type="button" class="chip ${S.fareType === f ? 'on' : ''}" data-fare="${f}">${f}</button>`).join('')}</div>
           <button class="btn btn-primary" type="submit">Find routes</button>
         </form>
         <div class="mapcard">
@@ -634,6 +665,7 @@ window.SEED_ROUTES = [
         const map = makeMap('map');
         const stopLayer = L.layerGroup().addTo(map);
         const optLayer = L.layerGroup().addTo(map);
+        const youLayer = L.layerGroup().addTo(map);
         const fromEl = $('#from'), toEl = $('#to');
         const allPts = [];
 
@@ -676,7 +708,7 @@ window.SEED_ROUTES = [
           const empty = $('#empty');
           if (S.searched && !S.options.length) {
             empty.hidden = false;
-            empty.innerHTML = `No route for <strong>${esc(S.from)}</strong> to <strong>${esc(S.to)}</strong> yet. Pick stops from the suggestions or tap them on the map.`;
+            empty.textContent = 'No route found yet. Pick stops from the suggestions or tap them on the map.';
           } else empty.hidden = true;
         }
 
@@ -698,6 +730,35 @@ window.SEED_ROUTES = [
         $('#trip-form').addEventListener('submit', (e) => { e.preventDefault(); runSearch(); });
         $('#swap').addEventListener('click', () => { const t = fromEl.value; fromEl.value = toEl.value; toEl.value = t; });
 
+        $('#faretype').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-fare]'); if (!b) return;
+          S.fareType = b.dataset.fare;
+          document.querySelectorAll('#faretype .chip').forEach((c) => c.classList.toggle('on', c.dataset.fare === S.fareType));
+          renderResults();
+        });
+
+        // Your location is only used inside your browser to find the nearest stop. It is never sent anywhere.
+        $('#locate').addEventListener('click', () => {
+          const box = $('#nearby');
+          if (!navigator.geolocation) { box.innerHTML = '<p class="hint">Your browser cannot share location.</p>'; return; }
+          box.innerHTML = '<p class="hint">Finding you…</p>';
+          navigator.geolocation.getCurrentPosition((pos) => {
+            const lat = pos.coords.latitude, lng = pos.coords.longitude;
+            const near = Finder.nearest(stops, lat, lng, 3);
+            youLayer.clearLayers();
+            dot([lat, lng], { radius: 8, color: '#185FA5', fillColor: '#378ADD', fillOpacity: 1 }, 'You are here').addTo(youLayer);
+            if (!near.length) { box.innerHTML = ''; return; }
+            fromEl.value = near[0].stop.name;
+            const far = near[0].m > 25000;
+            box.innerHTML = (far ? '<p class="hint">You seem to be far from the Cebu stops.</p>' : '') +
+              '<p class="hint">Nearest stops</p><div class="chips">' +
+              near.map((n) => `<button type="button" class="chip" data-stop="${esc(n.stop.name)}">${esc(n.stop.name)} · ${n.m < 1000 ? Math.round(n.m) + ' m' : (n.m / 1000).toFixed(1) + ' km'}</button>`).join('') + '</div>';
+            map.fitBounds([[lat, lng], [near[0].stop.lat, near[0].stop.lng]], { padding: [40, 40], maxZoom: 16 });
+          }, () => { box.innerHTML = '<p class="hint">Could not get your location. Allow location access and try again.</p>'; },
+          { enableHighAccuracy: true, timeout: 10000 });
+        });
+        $('#nearby').addEventListener('click', (e) => { const b = e.target.closest('[data-stop]'); if (b) fromEl.value = b.dataset.stop; });
+
         $('#results').addEventListener('click', async (e) => {
           const star = e.target.closest('[data-star]');
           if (star) {
@@ -705,7 +766,7 @@ window.SEED_ROUTES = [
             const o = S.options[Number(star.dataset.star)];
             const existing = S.saved.find((s) => s.route_key === o.key);
             if (existing) await call('app_saved_remove', { p_token: S.user.token, p_id: existing.id });
-            else await call('app_saved_add', { p_token: S.user.token, p_key: o.key, p_label: o.label, p_detail: `${o.summary} · ₱${o.fare} · ${o.minutes} min` });
+            else await call('app_saved_add', { p_token: S.user.token, p_key: o.key, p_label: o.label, p_detail: `${o.summary} · ₱${fmtFare(fareOf(o))} · ${o.minutes} min` });
             await loadSaved();
             renderResults();
             return;
@@ -727,7 +788,7 @@ window.SEED_ROUTES = [
         <button class="star on" data-remove="${esc(r.id)}" aria-label="Remove ${esc(r.label)} from saved routes">★</button></div>`).join('');
     return {
       html: `<h1 class="h2">Saved routes</h1><p class="lead">Your favorite trips, one tap away.</p>
-      <section class="card saved-list">${items || '<p class="empty">No saved routes yet. Tap the star on a route in <a href="#/plan"><strong>Plan a trip</strong></a> to keep it here.</p>'}</section>`,
+      <section class="card saved-list">${items || '<p class="empty">No saved routes yet. Find a route in <a href="#/plan"><strong>Plan a trip</strong></a>, then tap the star.</p>'}</section>`,
       mount() {
         $('.saved-list').addEventListener('click', async (e) => {
           const rm = e.target.closest('[data-remove]');
@@ -768,11 +829,15 @@ window.SEED_ROUTES = [
   // ----- Admin -----
   function viewAdmin() {
     const sub = (id, label) => `<button class="tab ${S.adminTab === id ? 'active' : ''}" data-tab="${id}" style="border:0;cursor:pointer;font-family:inherit;background:${S.adminTab === id ? '' : 'transparent'}">${label}</button>`;
-    const tabs = `<div class="subtabs">${sub('routes', 'Routes')}${sub('reports', 'Reports' + (S.reports.filter((r) => r.status === 'new').length ? ' (' + S.reports.filter((r) => r.status === 'new').length + ')' : ''))}</div>`;
+    const tabs = `<div class="subtabs">${sub('stats', 'Stats')}${sub('routes', 'Routes')}${sub('proposals', 'Proposals' + (S.proposals.filter((p) => p.status === 'pending').length ? ' (' + S.proposals.filter((p) => p.status === 'pending').length + ')' : ''))}${sub('reports', 'Reports' + (S.reports.filter((r) => r.status === 'new').length ? ' (' + S.reports.filter((r) => r.status === 'new').length + ')' : ''))}</div>`;
     if (S.adminTab === 'edit') return viewRouteEditor();
 
     let body;
-    if (S.adminTab === 'reports') {
+    if (S.adminTab === 'stats') {
+      body = statsHtml();
+    } else if (S.adminTab === 'proposals') {
+      body = proposalsAdminHtml();
+    } else if (S.adminTab === 'reports') {
       body = S.reports.length ? `<div class="list">${S.reports.map((r) => `<div class="item">
         <div class="row row-top"><strong>${esc(r.area)}</strong><span class="badge ${esc(r.status)}">${esc(r.status)}</span></div>
         <p><strong>${esc(r.kind)}</strong></p>
@@ -811,6 +876,11 @@ window.SEED_ROUTES = [
             if (!confirm('Delete this route? This cannot be undone.')) return;
             const { error } = await call('admin_route_delete', { p_admin: S.adminToken, p_id: t.dataset.delRoute });
             setFlash(error ? error.message : 'Route deleted.', error ? 'error' : 'success');
+            await loadRoutes(); render();
+          } else if (t.dataset.approve || t.dataset.reject) {
+            const approve = !!t.dataset.approve;
+            const { error } = await call('admin_proposal_review', { p_admin: S.adminToken, p_id: t.dataset.approve || t.dataset.reject, p_action: approve ? 'approve' : 'reject' });
+            setFlash(error ? error.message : (approve ? 'Approved. The route was added.' : 'Proposal rejected.'), error ? 'error' : 'success');
             await loadRoutes(); render();
           } else if (t.dataset.toggle) {
             const r = S.reports.find((x) => x.id === t.dataset.toggle);
@@ -910,12 +980,270 @@ window.SEED_ROUTES = [
     };
   }
 
+  // ---------- New features ----------
+  async function loadProposals() {
+    const { data } = await call('app_proposals', { p_token: S.user ? S.user.token : null });
+    S.proposals = data || [];
+  }
+  async function loadStats() {
+    const { data, error } = await call('admin_stats', { p_admin: S.adminToken });
+    if (error) { setFlash(error.message, 'error'); S.stats = null; return; }
+    S.stats = data;
+  }
+
+  // Discount fares: students, seniors and PWD get 20% off (estimate).
+  function fareOf(o) { return S.fareType === 'Regular' ? o.fare : Math.round(o.fare * 80) / 100; }
+  function fmtFare(x) { return Number.isInteger(x) ? String(x) : x.toFixed(2); }
+
+  // Click the map to add stops in order (used by the proposal form).
+  function stopPicker(stops, mapId, listId) {
+    const map = makeMap(mapId);
+    const layer = L.layerGroup().addTo(map);
+    const list = $('#' + listId);
+    function draw() {
+      layer.clearLayers();
+      const pts = stops.map((s) => [s.lat, s.lng]);
+      if (pts.length > 1) L.polyline(pts, { color: '#f26b3a', weight: 4 }).addTo(layer);
+      stops.forEach((s, i) => dot([s.lat, s.lng], { radius: 7, color: '#0f1b2d', fillColor: i === 0 ? '#1f8a5f' : '#f26b3a', fillOpacity: 1 }, (i + 1) + '. ' + s.name).addTo(layer));
+    }
+    function renderList() {
+      list.innerHTML = stops.map((s, i) => `<div class="stop-row">
+        <span class="num">${i + 1}</span>
+        <input data-name="${i}" value="${esc(s.name)}" maxlength="80" aria-label="Stop ${i + 1} name">
+        <button type="button" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
+        <button type="button" data-down="${i}" ${i === stops.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
+        <button type="button" data-rm="${i}" aria-label="Remove stop">✕</button></div>`).join('')
+        || '<p class="hint">No stops yet. Click the map to add the first one.</p>';
+    }
+    renderList(); draw();
+    map.on('click', (e) => {
+      stops.push({ name: 'Stop ' + (stops.length + 1), lat: +e.latlng.lat.toFixed(5), lng: +e.latlng.lng.toFixed(5) });
+      renderList(); draw();
+      const inputs = document.querySelectorAll('#' + listId + ' [data-name]');
+      if (inputs.length) { const last = inputs[inputs.length - 1]; last.focus(); last.select(); }
+    });
+    list.addEventListener('input', (e) => { if (e.target.dataset.name != null) { stops[+e.target.dataset.name].name = e.target.value; draw(); } });
+    list.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.rm != null) stops.splice(+b.dataset.rm, 1);
+      else if (b.dataset.up != null) { const i = +b.dataset.up; [stops[i - 1], stops[i]] = [stops[i], stops[i - 1]]; }
+      else if (b.dataset.down != null) { const i = +b.dataset.down; [stops[i + 1], stops[i]] = [stops[i], stops[i + 1]]; }
+      renderList(); draw();
+    });
+  }
+
+  // ----- Routes list + search -----
+  let rFilter = 'All', rQuery = '', rSel = null, rToken = 0;
+  function viewRoutes() {
+    return {
+      html: `<h1 class="h2">Routes</h1>
+      <p class="lead">Browse every route. Tap one to see it on the map.</p>
+      <div class="card form">
+        <input id="rq" placeholder="Search a route or place" aria-label="Search a route or place" value="${esc(rQuery)}">
+        <div class="chips" id="rf">${['All', 'Traditional jeepney', 'Modern PUV', 'Bus'].map((f) => `<button type="button" class="chip ${f === rFilter ? 'on' : ''}" data-f="${esc(f)}">${esc(f)}</button>`).join('')}</div>
+      </div>
+      <div class="mapcard"><div id="rmap" class="leaflet-map"></div></div>
+      <div class="list" id="rlist"></div>`,
+      mount() {
+        const map = makeMap('rmap');
+        const layer = L.layerGroup().addTo(map);
+        const fitAll = () => {
+          const pts = []; S.routes.forEach((r) => r.stops.forEach((s) => pts.push([s.lat, s.lng])));
+          if (pts.length) map.fitBounds(pts, { padding: [30, 30] });
+        };
+        const match = (r) => {
+          const q = rQuery.trim().toLowerCase();
+          if (rFilter !== 'All' && r.mode !== rFilter) return false;
+          return !q || (r.name + ' ' + r.code + ' ' + r.mode + ' ' + r.stops.map((s) => s.name).join(' ')).toLowerCase().includes(q);
+        };
+        function draw(r) {
+          const token = ++rToken;
+          layer.clearLayers();
+          const pts = r.stops.map((s) => [s.lat, s.lng]);
+          const line = L.polyline(pts, { color: '#f26b3a', weight: 3, opacity: 0.6, dashArray: '4 6' }).addTo(layer);
+          roadPath(r.stops).then((p) => {
+            if (!p || token !== rToken) return;
+            layer.removeLayer(line);
+            L.polyline(p, { color: '#f26b3a', weight: 5, opacity: 0.9, lineCap: 'round' }).addTo(layer);
+          });
+          r.stops.forEach((s, i) => {
+            const end = i === 0 || i === r.stops.length - 1;
+            dot([s.lat, s.lng], { radius: end ? 8 : 6, color: '#0f1b2d', fillColor: i === 0 ? '#1f8a5f' : (end ? '#0f1b2d' : '#fff'), fillOpacity: 1 }, s.name).addTo(layer);
+          });
+          map.fitBounds(pts, { padding: [30, 30] });
+        }
+        function renderList() {
+          const rs = S.routes.filter(match);
+          $('#rlist').innerHTML = rs.map((r) => `<div class="item ${r.id === rSel ? 'sel' : ''}" data-rid="${esc(r.id)}">
+            <div class="row row-top"><strong>${r.code ? esc(r.code) + ' · ' : ''}${esc(r.name)}</strong>
+              <span class="tag ${r.mode === 'Modern PUV' ? 'tag-green' : 'tag-orange'}">${esc(r.mode)}</span></div>
+            <p class="muted small">₱${esc(r.fare)} · ${esc(r.minutes)} min · ${r.stops.length} stops</p>
+            <p class="muted small">${esc(r.stops.map((s) => s.name).join(' → '))}</p>
+            <div class="btn-row"><button class="btn btn-outline btn-sm" data-plan="${esc(r.id)}">Plan this trip</button></div></div>`).join('')
+            || '<p class="empty">No routes match your search.</p>';
+        }
+        fitAll(); renderList();
+        const cur = S.routes.find((r) => r.id === rSel); if (cur) draw(cur);
+        $('#rq').addEventListener('input', (e) => { rQuery = e.target.value; renderList(); });
+        $('#rf').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-f]'); if (!b) return;
+          rFilter = b.dataset.f;
+          document.querySelectorAll('#rf .chip').forEach((c) => c.classList.toggle('on', c.dataset.f === rFilter));
+          renderList();
+        });
+        $('#rlist').addEventListener('click', (e) => {
+          const plan = e.target.closest('[data-plan]');
+          if (plan) {
+            const r = S.routes.find((x) => x.id === plan.dataset.plan);
+            S.from = r.stops[0].name; S.to = r.stops[r.stops.length - 1].name; return go('plan');
+          }
+          const card = e.target.closest('[data-rid]'); if (!card) return;
+          rSel = card.dataset.rid;
+          document.querySelectorAll('#rlist .item').forEach((c) => c.classList.toggle('sel', c.dataset.rid === rSel));
+          draw(S.routes.find((x) => x.id === rSel));
+        });
+      },
+    };
+  }
+
+  // ----- Community route proposals -----
+  function viewProposals() {
+    const list = S.proposals.map((p) => `<div class="item">
+      <div class="row row-top"><div><strong>${esc(p.name)}</strong>
+        <p class="muted small" style="text-align:left">${esc(p.mode)} · ₱${esc(p.fare)} · ${esc(p.minutes)} min · ${p.stops.length} stops</p>
+        <p class="muted small" style="text-align:left">${esc(p.stops.map((s) => s.name).join(' → '))}</p>
+        <p class="muted small" style="text-align:left"><span>Proposed by</span> ${esc(p.username || 'a user')}</p></div>
+        <div>${p.status === 'approved' ? '<span class="badge resolved">Approved</span>'
+          : S.user ? `<button class="chip ${p.voted ? 'on' : ''}" data-vote="${esc(p.id)}" aria-pressed="${p.voted}">▲ ${esc(p.votes)}</button>`
+          : `<span class="badge">▲ ${esc(p.votes)}</span>`}</div></div></div>`).join('')
+      || '<p class="empty">No proposals yet. Be the first to suggest a route.</p>';
+    const top = !S.user
+      ? `<div class="notice"><p>Log in to propose a route or vote.</p><a class="btn btn-dark btn-sm" href="#/login">Log in</a></div>`
+      : S.proposing ? `<form class="card form" id="proposal-form">
+          <h2 class="h2" style="margin:0">Propose a route</h2>
+          <label class="label" for="p-name">Route name</label>
+          <input id="p-name" maxlength="120" placeholder="e.g. Lahug – Carbon (Jeepney)" required>
+          <div class="grid2">
+            <div><label class="label" for="p-mode">Vehicle</label>
+              <select id="p-mode">${MODES.map((m) => `<option>${esc(m)}</option>`).join('')}</select></div>
+            <div><label class="label" for="p-fare">Fare (₱)</label><input id="p-fare" type="number" min="0" max="500" step="0.5" value="13" required></div>
+          </div>
+          <label class="label" for="p-min">Whole-route time (minutes)</label>
+          <input id="p-min" type="number" min="1" max="600" step="1" value="20" required>
+          <label class="label">Stops</label>
+          <p class="hint" style="margin:0">Click the map to add stops in the order the vehicle passes them.</p>
+          <div id="pmap" class="leaflet-map tall"></div>
+          <div id="pstop-list"></div>
+          <div class="btn-row"><button class="btn btn-primary btn-sm" type="submit">Send proposal</button>
+            <button class="btn btn-outline btn-sm" type="button" id="cancel-proposal">Cancel</button></div>
+        </form>`
+      : `<button class="btn btn-primary btn-sm" id="new-proposal">+ Propose a route</button>`;
+    return {
+      html: `<h1 class="h2">Proposals</h1>
+      <p class="lead">Suggest a route or vote for the ones you want added. The admin reviews every proposal.</p>
+      ${top}<div class="list">${list}</div>`,
+      mount() {
+        const np = $('#new-proposal');
+        if (np) np.addEventListener('click', () => { S.proposing = true; render(); });
+        const cancel = $('#cancel-proposal');
+        if (cancel) cancel.addEventListener('click', () => { S.proposing = false; render(); });
+        const form = $('#proposal-form');
+        if (form) {
+          const stops = [];
+          stopPicker(stops, 'pmap', 'pstop-list');
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const clean = stops.map((s) => ({ name: s.name.trim(), lat: s.lat, lng: s.lng }));
+            if (clean.length < 2) return alert('Add at least 2 stops by clicking the map.');
+            if (clean.some((s) => !s.name)) return alert('Every stop needs a name.');
+            const { error } = await call('app_proposal_add', {
+              p_token: S.user.token, p_name: $('#p-name').value.trim(), p_code: '', p_mode: $('#p-mode').value,
+              p_fare: Number($('#p-fare').value), p_minutes: parseInt($('#p-min').value, 10), p_stops: clean,
+            });
+            if (error) return alert('Could not send: ' + error.message);
+            S.proposing = false; setFlash('Thanks! Your proposal was sent for review.', 'success'); render();
+          });
+        }
+        document.querySelectorAll('[data-vote]').forEach((b) => b.addEventListener('click', async () => {
+          const { error } = await call('app_proposal_vote', { p_token: S.user.token, p_id: b.dataset.vote });
+          if (error) setFlash(error.message, 'error');
+          render();
+        }));
+      },
+    };
+  }
+
+  // ----- Admin: stats and proposals -----
+  function statsHtml() {
+    const s = S.stats;
+    if (!s) return '<p class="empty">Could not load the stats.</p>';
+    const m = (label, n) => `<div class="item"><span class="muted small">${esc(label)}</span><strong style="display:block;font-size:24px">${esc(n)}</strong></div>`;
+    const top = (s.top_saved || []).map((t) => `<div class="row"><span>${esc(t.label)}</span><strong>${esc(t.n)} saved</strong></div>`).join('') || '<p class="muted small">No saved routes yet.</p>';
+    const nu = (s.new_users || []).map((u) => `<div class="row"><span>${esc(u.username)}</span><span class="muted small">${esc(fmtDate(u.created_at))}</span></div>`).join('') || '<p class="muted small">No users yet.</p>';
+    return `<div class="metrics">${m('Users', s.users)}${m('New reports', s.reports_new)}${m('Routes', s.routes)}${m('Saved routes', s.saved)}${m('Pending proposals', s.proposals_pending)}</div>
+      <div class="list"><div class="item"><strong>Most saved routes</strong><div class="list" style="margin-top:8px">${top}</div></div>
+      <div class="item"><strong>Newest users</strong><div class="list" style="margin-top:8px">${nu}</div></div></div>`;
+  }
+  function proposalsAdminHtml() {
+    const pend = S.proposals.filter((p) => p.status === 'pending');
+    if (!pend.length) return '<p class="empty">No proposals waiting for review.</p>';
+    return `<div class="list">${pend.map((p) => `<div class="item">
+      <div class="row row-top"><strong>${esc(p.name)}</strong><span class="badge new">▲ ${esc(p.votes)}</span></div>
+      <p class="muted small" style="text-align:left">${esc(p.mode)} · ₱${esc(p.fare)} · ${esc(p.minutes)} min · ${p.stops.length} stops</p>
+      <p class="muted small" style="text-align:left">${esc(p.stops.map((s) => s.name).join(' → '))}</p>
+      <p class="muted small" style="text-align:left">by ${esc(p.username || 'deleted user')} · ${esc(fmtDate(p.created_at))}</p>
+      <div class="btn-row"><button class="btn btn-primary btn-sm" data-approve="${esc(p.id)}">Approve and add route</button>
+        <button class="btn btn-danger btn-sm" data-reject="${esc(p.id)}">Reject</button></div></div>`).join('')}</div>`;
+  }
+
+  // ----- Bisaya (Cebuano) -----
+  // The page text is translated in the browser. The choice lives in the address (?lang=ceb), not in storage.
+  const nk = (s) => String(s).replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
+  const CEB = {"← Back": "← Balik", "Plan a trip": "Plano sa biyahe", "Saved routes": "Gi-save nga mga ruta", "Report a change": "Report og kausaban", "Routes": "Mga ruta", "Proposals": "Mga sugyot", "Welcome": "Maayong pag-abot", "Commute Cebu, one clear route at a time.": "Mag-commute sa Sugbo, usa ka klaro nga ruta matag higayon.", "Search routes right away. Logging in is optional. You only need it to save routes or report a change.": "Pangita dayon og ruta. Dili kinahanglan mag-log in. Gikinahanglan ra kini aron mag-save og ruta o mag-report og kausaban.", "Without login": "Walay log in", "Plan a trip and search routes on the Cebu map": "Mag-plano og biyahe ug pangita og ruta sa mapa sa Sugbo", "With login": "Kung naka-log in", "Everything above": "Tanan nga naa sa ibabaw", "Save your favorite routes": "I-save ang imong paboritong mga ruta", "Report a route change": "Mag-report og kausaban sa ruta", "Login (optional)": "Log in (kung gusto)", "Go to dashboard": "Adto sa dashboard", "Use your username and password. No email needed. You can skip this and still plan a trip.": "Gamita ang imong username ug password. Dili kinahanglan ang email. Mahimo nimo kini laktawan ug makaplano gihapon og biyahe.", "your username": "imong username", "You stay logged in until you refresh or close this page.": "Magpabilin ka nga naka-log in hangtod mag-refresh o isira nimo kini nga panid.", "Continue without logging in": "Padayon bisan walay log in", "No account yet?": "Wala pay account?", "Create one": "Himoa ang usa", "Create account": "Himoa ang account", "Pick any username and password. No email needed. Remember your password: there is no reset.": "Pagpili og bisan unsang username ug password. Dili kinahanglan ang email. Hinumdomi ang imong password: walay reset.", "3-20 letters, numbers, _ . -": "3-20 ka letra, numero, _ . -", "At least 6 characters": "Labing menos 6 ka karakter", "The route exists.": "Naa na ang ruta.", "Now the guidance does too.": "Karon naa na say giya.", "Enter where you're starting and where you're going, or tap stops on the map.": "Ibutang kung asa ka magsugod ug asa ka paingon, o pindota ang mga hunonganan sa mapa.", "You're browsing as a guest. Log in to save routes and report route changes.": "Naka-guest ka. Mag-log in aron makasave og ruta ug makareport og kausaban.", "From": "Gikan sa", "To": "Padulong sa", "⇅ Swap": "⇅ Ilisan", "◎ Use my location": "◎ Gamita ang akong lokasyon", "Fare type": "Klase sa plete", "Student": "Estudyante", "Find routes": "Pangitaa ang ruta", "Tap a stop on the map to fill in From, then To. Orange line = your ride. Map data © OpenStreetMap contributors.": "Pindota ang hunonganan sa mapa aron mapuno ang Gikan sa, dayon ang Padulong sa. Orange nga linya = imong sakyanan. Datos sa mapa © OpenStreetMap contributors.", "No route found yet. Pick stops from the suggestions or tap them on the map.": "Wala pay nakitang ruta. Pilia ang mga hunonganan gikan sa sugyot o pindota sa mapa.", "Fastest": "Pinakadali", "Traditional jeepney": "Tradisyonal nga jeepney", "est. fare": "banabana nga plete", "est. time": "banabana nga oras", "20% discount": "20% nga diskwento", "Save route": "I-save ang ruta", "Remove from saved routes": "Kuhaa sa gi-save nga mga ruta", "Nearest stops": "Labing duol nga mga hunonganan", "Finding you…": "Gipangita ka…", "Could not get your location. Allow location access and try again.": "Wala makuha ang imong lokasyon. I-allow ang location access ug sulayi usab.", "Your browser cannot share location.": "Dili makahatag og lokasyon ang imong browser.", "You seem to be far from the Cebu stops.": "Daw layo ka sa mga hunonganan sa Sugbo.", "Your favorite trips, one tap away.": "Imong paboritong mga biyahe, usa ra ka pindot.", "No saved routes yet. Find a route in": "Wala pay gi-save nga ruta. Pangita og ruta sa", ", then tap the star.": ", dayon pindota ang bituon.", "Help keep route information current.": "Tabangi nga magpabilin nga bag-o ang impormasyon sa ruta.", "Route or area": "Ruta o lugar", "e.g. Colon to IT Park": "pananglitan Colon padulong sa IT Park", "What changed?": "Unsa ang nausab?", "Route changed": "Nausab ang ruta", "Stop moved": "Nalihok ang hunonganan", "Fare changed": "Nausab ang plete", "Route no longer runs": "Wala na modagan ang ruta", "Other": "Uban pa", "Details": "Detalye", "Describe what you noticed": "Isulti unsay imong nakita", "Submit report": "Ipadala ang report", "Log in to use this feature.": "Mag-log in aron magamit kini.", "Report submitted. Thank you for keeping routes current.": "Napadala na ang report. Salamat sa pagpabilin nga bag-o sa mga ruta.", "Add the route or area and choose what changed.": "Ibutang ang ruta o lugar ug pilia kung unsa ang nausab.", "Wrong username or password": "Sayop ang username o password", "That username is taken. Try another one.": "Gigamit na kini nga username. Sulayi ang lain.", "Browse every route. Tap one to see it on the map.": "Tan-awa ang tanang ruta. Pindota ang usa aron makita sa mapa.", "Search a route or place": "Pangita og ruta o lugar", "All": "Tanan", "Plan this trip": "Plano-a kini nga biyahe", "No routes match your search.": "Walay ruta nga motakdo sa imong gipangita.", "Suggest a route or vote for the ones you want added. The admin reviews every proposal.": "Mosugyot og ruta o mag-vote sa gusto nimo idugang. Ang admin mo-review sa matag sugyot.", "+ Propose a route": "+ Mosugyot og ruta", "Log in to propose a route or vote.": "Mag-log in aron mosugyot og ruta o mag-vote.", "No proposals yet. Be the first to suggest a route.": "Wala pay sugyot. Ikaw ang unang mosugyot og ruta.", "Approved": "Giaprobahan", "Proposed by": "Gisugyot ni", "Propose a route": "Mosugyot og ruta", "Route name": "Ngalan sa ruta", "Vehicle": "Sakyanan", "Fare (₱)": "Plete (₱)", "Whole-route time (minutes)": "Oras sa tibuok ruta (minuto)", "Stops": "Mga hunonganan", "Click the map to add stops in the order the vehicle passes them.": "Pindota ang mapa aron idugang ang mga hunonganan sumala sa han-ay sa pag-agi sa sakyanan.", "No stops yet. Click the map to add the first one.": "Wala pay hunonganan. Pindota ang mapa aron idugang ang una.", "Send proposal": "Ipadala ang sugyot", "Cancel": "Kanselahon", "Thanks! Your proposal was sent for review.": "Salamat! Napadala na ang imong sugyot aron ma-review.", "e.g. Lahug – Carbon (Jeepney)": "pananglitan Lahug – Carbon (Jeepney)"};
+  const CEBN = {}; Object.keys(CEB).forEach((k) => { CEBN[nk(k)] = CEB[k]; });
+  const CEB_RE = [
+    [/^Ride the (.+?) from (.+) to (.+)$/, (m) => { const mm = m[1].match(/^(.*?)( \(.*\))?$/); return 'Sakay sa ' + (CEBN[mm[1]] || mm[1]) + (mm[2] || '') + ' gikan sa ' + m[2] + ' paingon sa ' + m[3]; }],
+    [/^Transfer at (.+)$/, (m) => 'Transfer sa ' + m[1]],
+    [/^Get off at (.+)$/, (m) => 'Panaog sa ' + m[1]],
+    [/^(\d+) transfer$/, (m) => m[1] + ' ka transfer'],
+  ];
+  function trText(s) {
+    const k = nk(s);
+    if (!k) return null;
+    if (CEBN[k] != null) return CEBN[k];
+    for (const [re, f] of CEB_RE) { const m = k.match(re); if (m) return f(m); }
+    return null;
+  }
+  function trNode(n) {
+    if (n.nodeType === 3) {
+      if (n.parentElement && n.parentElement.closest('.notr')) return;
+      const t = trText(n.nodeValue);
+      if (t == null) return;
+      const nv = n.nodeValue.match(/^\s*/)[0] + t + n.nodeValue.match(/\s*$/)[0];
+      if (nv !== n.nodeValue) n.nodeValue = nv;
+      return;
+    }
+    if (n.nodeType !== 1 || (n.closest && n.closest('.notr'))) return;
+    ['placeholder', 'aria-label'].forEach((a) => {
+      const v = n.getAttribute(a); if (v == null) return;
+      const t = trText(v); if (t != null && t !== v) n.setAttribute(a, t);
+    });
+    n.childNodes.forEach(trNode);
+  }
+  function startTranslator() {
+    new MutationObserver((muts) => {
+      if (S.lang !== 'ceb') return;
+      muts.forEach((m) => { if (m.type === 'characterData') trNode(m.target); m.addedNodes.forEach(trNode); });
+    }).observe($('#app'), { childList: true, subtree: true, characterData: true });
+  }
+
   // ---------- Router ----------
-  const VIEWS = { owner: viewOwner, welcome: viewWelcome, login: viewLogin, register: viewRegister, plan: viewPlan, saved: viewSaved, report: viewReport, admin: viewAdmin };
+  const VIEWS = { owner: viewOwner, welcome: viewWelcome, login: viewLogin, register: viewRegister, plan: viewPlan, routes: viewRoutes, proposals: viewProposals, saved: viewSaved, report: viewReport, admin: viewAdmin };
 
   async function render() {
     const app = $('#app');
     destroyMaps();
+    document.documentElement.lang = S.lang === 'ceb' ? 'ceb' : 'en';
     let route = location.hash.replace(/^#\/?/, '') || 'welcome';
     if (!VIEWS[route]) route = 'welcome';
 
@@ -923,12 +1251,26 @@ window.SEED_ROUTES = [
     if ((route === 'saved' || route === 'report') && !S.user) { setFlash('Log in to use this feature.', 'info'); return go('login'); }
     if (route === 'owner' && isAdmin()) return go('admin');
     if (route === 'admin' && !isAdmin()) { setFlash('Admins only.', 'error'); return go('plan'); }
-    if (route === 'admin' && S.adminTab === 'reports' && !S.reports.length) await loadReports();
-    if (route !== 'admin') { S.adminTab = 'routes'; S.editing = null; }
+    if (route === 'admin') {
+      await loadProposals();
+      if (S.adminTab === 'stats') await loadStats();
+      if (S.adminTab === 'reports') await loadReports();
+    }
+    if (route === 'proposals') await loadProposals();
+    if (route !== 'proposals') S.proposing = false;
+    if (route !== 'admin') { S.adminTab = 'stats'; S.editing = null; }
 
-    app.className = 'app' + (route === 'admin' ? ' wide' : '');
+    app.className = 'app' + (route === 'admin' ? ' wide' : '') + (route === 'admin' || route === 'owner' ? ' notr' : '');
     const v = VIEWS[route]();
     app.innerHTML = shell(route, v.html);
+    const lg = $('#lang');
+    if (lg) lg.addEventListener('click', () => {
+      S.lang = S.lang === 'ceb' ? 'en' : 'ceb';
+      const u = new URL(location.href);
+      if (S.lang === 'ceb') u.searchParams.set('lang', 'ceb'); else u.searchParams.delete('lang');
+      history.replaceState(null, '', u);
+      render();
+    });
     const lo = $('#logout');
     if (lo) lo.addEventListener('click', async () => {
       if (S.user) await call('app_logout', { p_token: S.user.token });
@@ -941,6 +1283,7 @@ window.SEED_ROUTES = [
 
   // ---------- Start ----------
   window.addEventListener('hashchange', render);
+  startTranslator();
   (async function init() { await loadRoutes(); render(); })();
 })();
 
