@@ -176,6 +176,21 @@ button.btn-sm, button.btn-xs { width: auto; }
 .ps-item { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
 .ps-text { flex: 1; text-align: left; background: none; border: 0; padding: 0; font: inherit; font-size: 13px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--ink); }
 .ps-text span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* jeepney codes: orange square = traditional jeepney, green pill = modern PUV, blue = bus */
+.code { display: inline-flex; align-items: center; font-weight: 800; font-size: 13px; letter-spacing: .02em; line-height: 1.2; padding: 3px 9px; color: #fff; white-space: nowrap; vertical-align: middle; }
+.code.trad { background: #f26b3a; border-radius: 6px; }
+.code.mod { background: #1f8a5f; border-radius: 99px; }
+.code.bus { background: #185FA5; border-radius: 4px; }
+.vt { font-size: 12px; font-weight: 600; }
+.vt.trad { color: #c2410c; } .vt.mod { color: #14573c; } .vt.bus { color: #185FA5; }
+.steps li { margin-bottom: 4px; }
+.lg-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--ink); font-weight: 600; }
+.lg-route { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; margin-top: 10px; color: var(--muted); }
+.code-pin span { position: absolute; transform: translate(-50%, -50%); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.tag-blue { background: #185FA5; } .tag-ink { background: var(--ink); }
+.nm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -382,7 +397,7 @@ window.SEED_ROUTES = [
       if (n === 0) o.tags.push('Fastest');
       o.modes.forEach((m) => o.tags.push(m));
       if (o.transfers) o.tags.push(o.transfers + ' transfer');
-      o.summary = o.modes.join(' + ');
+      o.summary = o.legs.map((l) => (l.route.code ? l.route.code + ' ' : '') + l.route.mode).join(' + ');
     });
     return out;
   }
@@ -629,13 +644,13 @@ window.SEED_ROUTES = [
     const isSaved = S.saved.some((s) => s.route_key === o.key);
     const star = S.user
       ? `<button class="star" data-star="${i}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Remove from saved routes' : 'Save route'}">${isSaved ? '★' : '☆'}</button>` : '';
-    const tags = o.tags.map((t) => `<span class="tag ${t === 'Fastest' || t === 'Modern PUV' ? 'tag-green' : 'tag-orange'}">${esc(t)}</span>`).join('');
+    const tags = o.tags.map((t) => `<span class="tag ${tagClass(t)}">${esc(t)}</span>`).join('');
     return `<article class="route-card ${i === 0 ? 'best' : ''} ${i === S.sel ? 'sel' : ''}" data-card="${i}">
       <div class="tags-row"><div class="tags">${tags}</div>${star}</div>
       <div class="stats"><div><strong>₱${esc(fmtFare(fareOf(o)))}</strong><span>est. fare</span></div>
         <div><strong>${esc(o.minutes)} min</strong><span>est. time</span></div></div>
       ${S.fareType !== 'Regular' ? `<p class="disc"><s>₱${esc(fmtFare(o.fare))}</s> 20% discount</p>` : ''}
-      <ol class="steps">${o.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></article>`;
+      <ol class="steps">${stepsHtml(o)}</ol></article>`;
   }
 
   function viewPlan() {
@@ -664,7 +679,8 @@ window.SEED_ROUTES = [
         </form>
         <div class="mapcard">
           <div id="map" class="leaflet-map"></div>
-          <p class="hint">Tap a stop on the map to fill in From, then To. Orange line = your ride. Map data © OpenStreetMap contributors.</p>
+          <div class="legend"><span class="code trad">04H</span><span>Traditional jeepney</span><span class="code mod">17B</span><span>Modern PUV</span><span class="code bus">Bus</span></div>
+          <p class="hint">Tap a stop on the map to fill in From, then To. The line color shows the vehicle. Map data © OpenStreetMap contributors.</p>
         </div>
         <p class="empty" id="empty" hidden></p>
         <div class="results" id="results"></div>
@@ -697,13 +713,14 @@ window.SEED_ROUTES = [
           opt.legs.forEach((leg, i) => {
             const pts = leg.stops.map((s) => [s.lat, s.lng]);
             bounds.push.apply(bounds, pts);
-            const line = L.polyline(pts, { color: colors[i % 2], weight: 3, opacity: 0.6, dashArray: '4 6' }).addTo(optLayer);
+            const line = L.polyline(pts, { color: modeColor(leg.route.mode), weight: 3, opacity: 0.6, dashArray: '4 6' }).addTo(optLayer);
             roadPath(leg.stops).then((p) => {
               if (!p || token !== drawToken) return;
               optLayer.removeLayer(line);
-              L.polyline(p, { color: colors[i % 2], weight: 5, opacity: 0.9, lineCap: 'round' }).addTo(optLayer);
+              L.polyline(p, { color: modeColor(leg.route.mode), weight: 5, opacity: 0.9, lineCap: 'round' }).addTo(optLayer);
             });
           });
+          opt.legs.forEach((leg) => { const pin = codePin(leg.route, leg.stops); if (pin) pin.addTo(optLayer); });
           const first = opt.legs[0].from, last = opt.legs[opt.legs.length - 1].to;
           opt.legs.slice(0, -1).forEach((l) => dot([l.to.lat, l.to.lng], { radius: 7, color: '#1f8a5f', fillColor: '#fff', fillOpacity: 1 }, 'Transfer: ' + l.to.name).addTo(optLayer));
           dot([first.lat, first.lng], { radius: 9, color: '#1f8a5f', fillColor: '#1f8a5f', fillOpacity: 1 }, first.name).addTo(optLayer);
@@ -858,7 +875,7 @@ window.SEED_ROUTES = [
     } else {
       body = `<button class="btn btn-primary btn-sm" id="add-route">+ Add route</button>
         <div class="list">${S.routes.map((r) => `<div class="item">
-          <div class="row row-top"><div><strong>${esc(r.name)}</strong>
+          <div class="row row-top"><div><span class="nm">${r.code ? codeBadge(r) : ''}<strong>${esc(r.name)}</strong></span>
           <p class="muted small">${esc(r.mode)} · ₱${esc(r.fare)} · ${esc(r.minutes)} min · ${r.stops.length} stops</p>
           <p class="muted small">${esc(r.stops.map((s) => s.name).join(' → '))}</p></div></div>
           <div class="btn-row"><button class="btn btn-outline btn-sm" data-edit="${esc(r.id)}">Edit</button>
@@ -912,8 +929,8 @@ window.SEED_ROUTES = [
       <form class="card form" id="route-form">
         <label class="label" for="r-name">Route name</label>
         <input id="r-name" value="${esc(r.name)}" maxlength="120" placeholder="e.g. Colon – IT Park (Modern PUV)" required>
-        <label class="label" for="r-code">Route code (optional)</label>
-        <input id="r-code" value="${esc(r.code)}" maxlength="20" placeholder="e.g. 04L">
+        <label class="label" for="r-code">Route code on the jeepney (optional)</label>
+        <input id="r-code" value="${esc(r.code)}" maxlength="20" placeholder="e.g. 04H or 17B">
         <div class="grid2">
           <div><label class="label" for="r-mode">Vehicle</label>
             <select id="r-mode">${MODES.map((m) => `<option ${m === r.mode ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
@@ -973,7 +990,7 @@ window.SEED_ROUTES = [
         $('#route-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const payload = {
-            name: $('#r-name').value.trim(), code: $('#r-code').value.trim(), mode: $('#r-mode').value,
+            name: $('#r-name').value.trim(), code: $('#r-code').value.trim().toUpperCase(), mode: $('#r-mode').value,
             fare: Number($('#r-fare').value), minutes: parseInt($('#r-min').value, 10),
             stops: stops.map((s) => ({ name: s.name.trim(), lat: s.lat, lng: s.lng })),
           };
@@ -1004,6 +1021,37 @@ window.SEED_ROUTES = [
   // Discount fares: students, seniors and PWD get 20% off (estimate).
   function fareOf(o) { return S.fareType === 'Regular' ? o.fare : Math.round(o.fare * 80) / 100; }
   function fmtFare(x) { return Number.isInteger(x) ? String(x) : x.toFixed(2); }
+
+  // ----- Jeepney codes -----
+  const vcls = (m) => (m === 'Modern PUV' ? 'mod' : m === 'Bus' ? 'bus' : 'trad');
+  const modeColor = (m) => (m === 'Modern PUV' ? '#1f8a5f' : m === 'Bus' ? '#185FA5' : '#f26b3a');
+  const tagClass = (t) => (t === 'Modern PUV' ? 'tag-green' : t === 'Bus' ? 'tag-blue' : t === 'Traditional jeepney' ? 'tag-orange' : 'tag-ink');
+  const cleanCode = (c) => String(c || '').slice(0, 12);
+  function codeBadge(r) {
+    const c = cleanCode(r.code);
+    return `<b class="code ${vcls(r.mode)}">${esc(c || r.mode)}</b>`;
+  }
+  // The code shown on the map, in the middle of a route.
+  function codePin(route, stops) {
+    const c = cleanCode(route.code);
+    if (!c || !stops || !stops.length) return null;
+    let lat, lng;
+    if (stops.length > 2) { const m = stops[Math.floor(stops.length / 2)]; lat = m.lat; lng = m.lng; }
+    else { lat = (stops[0].lat + stops[stops.length - 1].lat) / 2; lng = (stops[0].lng + stops[stops.length - 1].lng) / 2; }
+    return L.marker([lat, lng], { interactive: false, keyboard: false,
+      icon: L.divIcon({ className: 'code-pin', html: `<span class="code ${vcls(route.mode)}">${esc(c)}</span>`, iconSize: [0, 0] }) });
+  }
+  // "Ride [04H] Traditional jeepney" for each leg, then transfers and the last stop.
+  function stepsHtml(o) {
+    const items = [];
+    o.legs.forEach((l, i) => {
+      const c = vcls(l.route.mode), code = cleanCode(l.route.code);
+      items.push(`<li><span class="lg-top"><span>Ride</span> ${code ? `<b class="code ${c}">${esc(code)}</b> <span class="vt ${c}">${esc(l.route.mode)}</span>` : `<b class="code ${c}">${esc(l.route.mode)}</b>`}</span><span class="lg-route">${esc(l.from.name)} → ${esc(l.to.name)}</span></li>`);
+      if (i < o.legs.length - 1) items.push(`<li>Transfer at ${esc(l.to.name)}</li>`);
+    });
+    items.push(`<li>Get off at ${esc(o.legs[o.legs.length - 1].to.name)}</li>`);
+    return items.join('');
+  }
 
   // Place search (OpenStreetMap Nominatim). It only searches when you press Search or Enter,
   // as their usage rules ask. Results are drawn with textContent so place names can never run code.
@@ -1125,11 +1173,12 @@ window.SEED_ROUTES = [
           const token = ++rToken;
           layer.clearLayers();
           const pts = r.stops.map((s) => [s.lat, s.lng]);
-          const line = L.polyline(pts, { color: '#f26b3a', weight: 3, opacity: 0.6, dashArray: '4 6' }).addTo(layer);
+          const line = L.polyline(pts, { color: modeColor(r.mode), weight: 3, opacity: 0.6, dashArray: '4 6' }).addTo(layer);
+          const pin = codePin(r, r.stops); if (pin) pin.addTo(layer);
           roadPath(r.stops).then((p) => {
             if (!p || token !== rToken) return;
             layer.removeLayer(line);
-            L.polyline(p, { color: '#f26b3a', weight: 5, opacity: 0.9, lineCap: 'round' }).addTo(layer);
+            L.polyline(p, { color: modeColor(r.mode), weight: 5, opacity: 0.9, lineCap: 'round' }).addTo(layer);
           });
           r.stops.forEach((s, i) => {
             const end = i === 0 || i === r.stops.length - 1;
@@ -1140,8 +1189,8 @@ window.SEED_ROUTES = [
         function renderList() {
           const rs = S.routes.filter(match);
           $('#rlist').innerHTML = rs.map((r) => `<div class="item ${r.id === rSel ? 'sel' : ''}" data-rid="${esc(r.id)}">
-            <div class="row row-top"><strong>${r.code ? esc(r.code) + ' · ' : ''}${esc(r.name)}</strong>
-              <span class="tag ${r.mode === 'Modern PUV' ? 'tag-green' : 'tag-orange'}">${esc(r.mode)}</span></div>
+            <div class="row row-top"><span class="nm">${r.code ? codeBadge(r) : ''}<strong>${esc(r.name)}</strong></span>
+              <span class="tag ${tagClass(r.mode)}">${esc(r.mode)}</span></div>
             <p class="muted small">₱${esc(r.fare)} · ${esc(r.minutes)} min · ${r.stops.length} stops</p>
             <p class="muted small">${esc(r.stops.map((s) => s.name).join(' → '))}</p>
             <div class="btn-row"><button class="btn btn-outline btn-sm" data-plan="${esc(r.id)}">Plan this trip</button></div></div>`).join('')
@@ -1174,7 +1223,7 @@ window.SEED_ROUTES = [
   // ----- Community route proposals -----
   function viewProposals() {
     const list = S.proposals.map((p) => `<div class="item">
-      <div class="row row-top"><div><strong>${esc(p.name)}</strong>
+      <div class="row row-top"><div><span class="nm">${p.code ? codeBadge(p) : ''}<strong>${esc(p.name)}</strong></span>
         <p class="muted small" style="text-align:left">${esc(p.mode)} · ₱${esc(p.fare)} · ${esc(p.minutes)} min · ${p.stops.length} stops</p>
         <p class="muted small" style="text-align:left">${esc(p.stops.map((s) => s.name).join(' → '))}</p>
         <p class="muted small" style="text-align:left"><span>Proposed by</span> ${esc(p.username || 'a user')}</p></div>
@@ -1188,6 +1237,8 @@ window.SEED_ROUTES = [
           <h2 class="h2" style="margin:0">Propose a route</h2>
           <label class="label" for="p-name">Route name</label>
           <input id="p-name" maxlength="120" placeholder="e.g. Lahug – Carbon (Jeepney)" required>
+          <label class="label" for="p-code">Route code on the jeepney (optional)</label>
+          <input id="p-code" maxlength="10" placeholder="e.g. 04H or 17B" autocomplete="off">
           <div class="grid2">
             <div><label class="label" for="p-mode">Vehicle</label>
               <select id="p-mode">${MODES.map((m) => `<option>${esc(m)}</option>`).join('')}</select></div>
@@ -1223,7 +1274,7 @@ window.SEED_ROUTES = [
             if (clean.length < 2) return alert('Add at least 2 stops by clicking the map.');
             if (clean.some((s) => !s.name)) return alert('Every stop needs a name.');
             const { error } = await call('app_proposal_add', {
-              p_token: S.user.token, p_name: $('#p-name').value.trim(), p_code: '', p_mode: $('#p-mode').value,
+              p_token: S.user.token, p_name: $('#p-name').value.trim(), p_code: $('#p-code').value.trim().toUpperCase().replace(/[^A-Z0-9\- /]/g, '').slice(0, 10), p_mode: $('#p-mode').value,
               p_fare: Number($('#p-fare').value), p_minutes: parseInt($('#p-min').value, 10), p_stops: clean,
             });
             if (error) return alert('Could not send: ' + error.message);
@@ -1254,7 +1305,7 @@ window.SEED_ROUTES = [
     const pend = S.proposals.filter((p) => p.status === 'pending');
     if (!pend.length) return '<p class="empty">No proposals waiting for review.</p>';
     return `<div class="list">${pend.map((p) => `<div class="item">
-      <div class="row row-top"><strong>${esc(p.name)}</strong><span class="badge new">▲ ${esc(p.votes)}</span></div>
+      <div class="row row-top"><span class="nm">${p.code ? codeBadge(p) : ''}<strong>${esc(p.name)}</strong></span><span class="badge new">▲ ${esc(p.votes)}</span></div>
       <p class="muted small" style="text-align:left">${esc(p.mode)} · ₱${esc(p.fare)} · ${esc(p.minutes)} min · ${p.stops.length} stops</p>
       <p class="muted small" style="text-align:left">${esc(p.stops.map((s) => s.name).join(' → '))}</p>
       <p class="muted small" style="text-align:left">by ${esc(p.username || 'deleted user')} · ${esc(fmtDate(p.created_at))}</p>
@@ -1265,7 +1316,7 @@ window.SEED_ROUTES = [
   // ----- Bisaya (Cebuano) -----
   // The page text is translated in the browser. The choice lives in the address (?lang=ceb), not in storage.
   const nk = (s) => String(s).replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
-  const CEB = {"Search a place (e.g. Ayala Center Cebu)": "Pangita og lugar (pananglitan Ayala Center Cebu)", "Search": "Pangita", "Add as stop": "Dugangi isip hunonganan", "Searching…": "Nagpangita…", "No places found. Try another name or click the map.": "Walay nakitang lugar. Sulayi ang laing ngalan o pindota ang mapa.", "Could not search right now. Click the map instead.": "Dili makapangita karon. Pindota na lang ang mapa.", "Stop added. Search again or click the map.": "Nadugang ang hunonganan. Pangita pag-usab o pindota ang mapa.", "← Back": "← Balik", "Plan a trip": "Plano sa biyahe", "Saved routes": "Gi-save nga mga ruta", "Report a change": "Report og kausaban", "Routes": "Mga ruta", "Proposals": "Mga sugyot", "Welcome": "Maayong pag-abot", "Commute Cebu, one clear route at a time.": "Mag-commute sa Sugbo, usa ka klaro nga ruta matag higayon.", "Search routes right away. Logging in is optional. You only need it to save routes or report a change.": "Pangita dayon og ruta. Dili kinahanglan mag-log in. Gikinahanglan ra kini aron mag-save og ruta o mag-report og kausaban.", "Without login": "Walay log in", "Plan a trip and search routes on the Cebu map": "Mag-plano og biyahe ug pangita og ruta sa mapa sa Sugbo", "With login": "Kung naka-log in", "Everything above": "Tanan nga naa sa ibabaw", "Save your favorite routes": "I-save ang imong paboritong mga ruta", "Report a route change": "Mag-report og kausaban sa ruta", "Login (optional)": "Log in (kung gusto)", "Go to dashboard": "Adto sa dashboard", "Use your username and password. No email needed. You can skip this and still plan a trip.": "Gamita ang imong username ug password. Dili kinahanglan ang email. Mahimo nimo kini laktawan ug makaplano gihapon og biyahe.", "your username": "imong username", "You stay logged in until you refresh or close this page.": "Magpabilin ka nga naka-log in hangtod mag-refresh o isira nimo kini nga panid.", "Continue without logging in": "Padayon bisan walay log in", "No account yet?": "Wala pay account?", "Create one": "Himoa ang usa", "Create account": "Himoa ang account", "Pick any username and password. No email needed. Remember your password: there is no reset.": "Pagpili og bisan unsang username ug password. Dili kinahanglan ang email. Hinumdomi ang imong password: walay reset.", "3-20 letters, numbers, _ . -": "3-20 ka letra, numero, _ . -", "At least 6 characters": "Labing menos 6 ka karakter", "The route exists.": "Naa na ang ruta.", "Now the guidance does too.": "Karon naa na say giya.", "Enter where you're starting and where you're going, or tap stops on the map.": "Ibutang kung asa ka magsugod ug asa ka paingon, o pindota ang mga hunonganan sa mapa.", "You're browsing as a guest. Log in to save routes and report route changes.": "Naka-guest ka. Mag-log in aron makasave og ruta ug makareport og kausaban.", "From": "Gikan sa", "To": "Padulong sa", "⇅ Swap": "⇅ Ilisan", "◎ Use my location": "◎ Gamita ang akong lokasyon", "Fare type": "Klase sa plete", "Student": "Estudyante", "Find routes": "Pangitaa ang ruta", "Tap a stop on the map to fill in From, then To. Orange line = your ride. Map data © OpenStreetMap contributors.": "Pindota ang hunonganan sa mapa aron mapuno ang Gikan sa, dayon ang Padulong sa. Orange nga linya = imong sakyanan. Datos sa mapa © OpenStreetMap contributors.", "No route found yet. Pick stops from the suggestions or tap them on the map.": "Wala pay nakitang ruta. Pilia ang mga hunonganan gikan sa sugyot o pindota sa mapa.", "Fastest": "Pinakadali", "Traditional jeepney": "Tradisyonal nga jeepney", "est. fare": "banabana nga plete", "est. time": "banabana nga oras", "20% discount": "20% nga diskwento", "Save route": "I-save ang ruta", "Remove from saved routes": "Kuhaa sa gi-save nga mga ruta", "Nearest stops": "Labing duol nga mga hunonganan", "Finding you…": "Gipangita ka…", "Could not get your location. Allow location access and try again.": "Wala makuha ang imong lokasyon. I-allow ang location access ug sulayi usab.", "Your browser cannot share location.": "Dili makahatag og lokasyon ang imong browser.", "You seem to be far from the Cebu stops.": "Daw layo ka sa mga hunonganan sa Sugbo.", "Your favorite trips, one tap away.": "Imong paboritong mga biyahe, usa ra ka pindot.", "No saved routes yet. Find a route in": "Wala pay gi-save nga ruta. Pangita og ruta sa", ", then tap the star.": ", dayon pindota ang bituon.", "Help keep route information current.": "Tabangi nga magpabilin nga bag-o ang impormasyon sa ruta.", "Route or area": "Ruta o lugar", "e.g. Colon to IT Park": "pananglitan Colon padulong sa IT Park", "What changed?": "Unsa ang nausab?", "Route changed": "Nausab ang ruta", "Stop moved": "Nalihok ang hunonganan", "Fare changed": "Nausab ang plete", "Route no longer runs": "Wala na modagan ang ruta", "Other": "Uban pa", "Details": "Detalye", "Describe what you noticed": "Isulti unsay imong nakita", "Submit report": "Ipadala ang report", "Log in to use this feature.": "Mag-log in aron magamit kini.", "Report submitted. Thank you for keeping routes current.": "Napadala na ang report. Salamat sa pagpabilin nga bag-o sa mga ruta.", "Add the route or area and choose what changed.": "Ibutang ang ruta o lugar ug pilia kung unsa ang nausab.", "Wrong username or password": "Sayop ang username o password", "That username is taken. Try another one.": "Gigamit na kini nga username. Sulayi ang lain.", "Browse every route. Tap one to see it on the map.": "Tan-awa ang tanang ruta. Pindota ang usa aron makita sa mapa.", "Search a route or place": "Pangita og ruta o lugar", "All": "Tanan", "Plan this trip": "Plano-a kini nga biyahe", "No routes match your search.": "Walay ruta nga motakdo sa imong gipangita.", "Suggest a route or vote for the ones you want added. The admin reviews every proposal.": "Mosugyot og ruta o mag-vote sa gusto nimo idugang. Ang admin mo-review sa matag sugyot.", "+ Propose a route": "+ Mosugyot og ruta", "Log in to propose a route or vote.": "Mag-log in aron mosugyot og ruta o mag-vote.", "No proposals yet. Be the first to suggest a route.": "Wala pay sugyot. Ikaw ang unang mosugyot og ruta.", "Approved": "Giaprobahan", "Proposed by": "Gisugyot ni", "Propose a route": "Mosugyot og ruta", "Route name": "Ngalan sa ruta", "Vehicle": "Sakyanan", "Fare (₱)": "Plete (₱)", "Whole-route time (minutes)": "Oras sa tibuok ruta (minuto)", "Stops": "Mga hunonganan", "Click the map to add stops in the order the vehicle passes them.": "Pindota ang mapa aron idugang ang mga hunonganan sumala sa han-ay sa pag-agi sa sakyanan.", "No stops yet. Click the map to add the first one.": "Wala pay hunonganan. Pindota ang mapa aron idugang ang una.", "Send proposal": "Ipadala ang sugyot", "Cancel": "Kanselahon", "Thanks! Your proposal was sent for review.": "Salamat! Napadala na ang imong sugyot aron ma-review.", "e.g. Lahug – Carbon (Jeepney)": "pananglitan Lahug – Carbon (Jeepney)"};
+  const CEB = {"Ride": "Sakay", "Tap a stop on the map to fill in From, then To. The line color shows the vehicle. Map data © OpenStreetMap contributors.": "Pindota ang hunonganan sa mapa aron mapuno ang Gikan sa, dayon ang Padulong sa. Ang kolor sa linya nagpakita sa sakyanan. Datos sa mapa © OpenStreetMap contributors.", "Route code on the jeepney (optional)": "Kodigo sa ruta nga naa sa jeepney (kung gusto)", "e.g. 04H or 17B": "pananglitan 04H o 17B", "Search a place (e.g. Ayala Center Cebu)": "Pangita og lugar (pananglitan Ayala Center Cebu)", "Search": "Pangita", "Add as stop": "Dugangi isip hunonganan", "Searching…": "Nagpangita…", "No places found. Try another name or click the map.": "Walay nakitang lugar. Sulayi ang laing ngalan o pindota ang mapa.", "Could not search right now. Click the map instead.": "Dili makapangita karon. Pindota na lang ang mapa.", "Stop added. Search again or click the map.": "Nadugang ang hunonganan. Pangita pag-usab o pindota ang mapa.", "← Back": "← Balik", "Plan a trip": "Plano sa biyahe", "Saved routes": "Gi-save nga mga ruta", "Report a change": "Report og kausaban", "Routes": "Mga ruta", "Proposals": "Mga sugyot", "Welcome": "Maayong pag-abot", "Commute Cebu, one clear route at a time.": "Mag-commute sa Sugbo, usa ka klaro nga ruta matag higayon.", "Search routes right away. Logging in is optional. You only need it to save routes or report a change.": "Pangita dayon og ruta. Dili kinahanglan mag-log in. Gikinahanglan ra kini aron mag-save og ruta o mag-report og kausaban.", "Without login": "Walay log in", "Plan a trip and search routes on the Cebu map": "Mag-plano og biyahe ug pangita og ruta sa mapa sa Sugbo", "With login": "Kung naka-log in", "Everything above": "Tanan nga naa sa ibabaw", "Save your favorite routes": "I-save ang imong paboritong mga ruta", "Report a route change": "Mag-report og kausaban sa ruta", "Login (optional)": "Log in (kung gusto)", "Go to dashboard": "Adto sa dashboard", "Use your username and password. No email needed. You can skip this and still plan a trip.": "Gamita ang imong username ug password. Dili kinahanglan ang email. Mahimo nimo kini laktawan ug makaplano gihapon og biyahe.", "your username": "imong username", "You stay logged in until you refresh or close this page.": "Magpabilin ka nga naka-log in hangtod mag-refresh o isira nimo kini nga panid.", "Continue without logging in": "Padayon bisan walay log in", "No account yet?": "Wala pay account?", "Create one": "Himoa ang usa", "Create account": "Himoa ang account", "Pick any username and password. No email needed. Remember your password: there is no reset.": "Pagpili og bisan unsang username ug password. Dili kinahanglan ang email. Hinumdomi ang imong password: walay reset.", "3-20 letters, numbers, _ . -": "3-20 ka letra, numero, _ . -", "At least 6 characters": "Labing menos 6 ka karakter", "The route exists.": "Naa na ang ruta.", "Now the guidance does too.": "Karon naa na say giya.", "Enter where you're starting and where you're going, or tap stops on the map.": "Ibutang kung asa ka magsugod ug asa ka paingon, o pindota ang mga hunonganan sa mapa.", "You're browsing as a guest. Log in to save routes and report route changes.": "Naka-guest ka. Mag-log in aron makasave og ruta ug makareport og kausaban.", "From": "Gikan sa", "To": "Padulong sa", "⇅ Swap": "⇅ Ilisan", "◎ Use my location": "◎ Gamita ang akong lokasyon", "Fare type": "Klase sa plete", "Student": "Estudyante", "Find routes": "Pangitaa ang ruta", "Tap a stop on the map to fill in From, then To. Orange line = your ride. Map data © OpenStreetMap contributors.": "Pindota ang hunonganan sa mapa aron mapuno ang Gikan sa, dayon ang Padulong sa. Orange nga linya = imong sakyanan. Datos sa mapa © OpenStreetMap contributors.", "No route found yet. Pick stops from the suggestions or tap them on the map.": "Wala pay nakitang ruta. Pilia ang mga hunonganan gikan sa sugyot o pindota sa mapa.", "Fastest": "Pinakadali", "Traditional jeepney": "Tradisyonal nga jeepney", "est. fare": "banabana nga plete", "est. time": "banabana nga oras", "20% discount": "20% nga diskwento", "Save route": "I-save ang ruta", "Remove from saved routes": "Kuhaa sa gi-save nga mga ruta", "Nearest stops": "Labing duol nga mga hunonganan", "Finding you…": "Gipangita ka…", "Could not get your location. Allow location access and try again.": "Wala makuha ang imong lokasyon. I-allow ang location access ug sulayi usab.", "Your browser cannot share location.": "Dili makahatag og lokasyon ang imong browser.", "You seem to be far from the Cebu stops.": "Daw layo ka sa mga hunonganan sa Sugbo.", "Your favorite trips, one tap away.": "Imong paboritong mga biyahe, usa ra ka pindot.", "No saved routes yet. Find a route in": "Wala pay gi-save nga ruta. Pangita og ruta sa", ", then tap the star.": ", dayon pindota ang bituon.", "Help keep route information current.": "Tabangi nga magpabilin nga bag-o ang impormasyon sa ruta.", "Route or area": "Ruta o lugar", "e.g. Colon to IT Park": "pananglitan Colon padulong sa IT Park", "What changed?": "Unsa ang nausab?", "Route changed": "Nausab ang ruta", "Stop moved": "Nalihok ang hunonganan", "Fare changed": "Nausab ang plete", "Route no longer runs": "Wala na modagan ang ruta", "Other": "Uban pa", "Details": "Detalye", "Describe what you noticed": "Isulti unsay imong nakita", "Submit report": "Ipadala ang report", "Log in to use this feature.": "Mag-log in aron magamit kini.", "Report submitted. Thank you for keeping routes current.": "Napadala na ang report. Salamat sa pagpabilin nga bag-o sa mga ruta.", "Add the route or area and choose what changed.": "Ibutang ang ruta o lugar ug pilia kung unsa ang nausab.", "Wrong username or password": "Sayop ang username o password", "That username is taken. Try another one.": "Gigamit na kini nga username. Sulayi ang lain.", "Browse every route. Tap one to see it on the map.": "Tan-awa ang tanang ruta. Pindota ang usa aron makita sa mapa.", "Search a route or place": "Pangita og ruta o lugar", "All": "Tanan", "Plan this trip": "Plano-a kini nga biyahe", "No routes match your search.": "Walay ruta nga motakdo sa imong gipangita.", "Suggest a route or vote for the ones you want added. The admin reviews every proposal.": "Mosugyot og ruta o mag-vote sa gusto nimo idugang. Ang admin mo-review sa matag sugyot.", "+ Propose a route": "+ Mosugyot og ruta", "Log in to propose a route or vote.": "Mag-log in aron mosugyot og ruta o mag-vote.", "No proposals yet. Be the first to suggest a route.": "Wala pay sugyot. Ikaw ang unang mosugyot og ruta.", "Approved": "Giaprobahan", "Proposed by": "Gisugyot ni", "Propose a route": "Mosugyot og ruta", "Route name": "Ngalan sa ruta", "Vehicle": "Sakyanan", "Fare (₱)": "Plete (₱)", "Whole-route time (minutes)": "Oras sa tibuok ruta (minuto)", "Stops": "Mga hunonganan", "Click the map to add stops in the order the vehicle passes them.": "Pindota ang mapa aron idugang ang mga hunonganan sumala sa han-ay sa pag-agi sa sakyanan.", "No stops yet. Click the map to add the first one.": "Wala pay hunonganan. Pindota ang mapa aron idugang ang una.", "Send proposal": "Ipadala ang sugyot", "Cancel": "Kanselahon", "Thanks! Your proposal was sent for review.": "Salamat! Napadala na ang imong sugyot aron ma-review.", "e.g. Lahug – Carbon (Jeepney)": "pananglitan Lahug – Carbon (Jeepney)"};
   const CEBN = {}; Object.keys(CEB).forEach((k) => { CEBN[nk(k)] = CEB[k]; });
   const CEB_RE = [
     [/^Ride the (.+?) from (.+) to (.+)$/, (m) => { const mm = m[1].match(/^(.*?)( \(.*\))?$/); return 'Sakay sa ' + (CEBN[mm[1]] || mm[1]) + (mm[2] || '') + ' gikan sa ' + m[2] + ' paingon sa ' + m[3]; }],
